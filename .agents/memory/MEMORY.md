@@ -1,2 +1,3 @@
 - [Expo scaffold colors.ts dark-mode cast](expo-colors-dark-cast.md) — adding a `dark` key to constants/colors.ts breaks the scaffold's useColors.ts type cast; fix by casting through `unknown` first.
 - [Porting a full pre-built Expo app into an artifact](expo-app-porting.md) — checklist for turning a user-supplied standalone Expo zip into a workspace artifact.
+- [Expo Go dev-tunnel restarts reset AsyncStorage](expo-dev-tunnel-storage-reset.md) — restarting the Expo workflow mid-testing changes the dev tunnel URL, making a physical device's Expo Go session appear to lose all its data.
