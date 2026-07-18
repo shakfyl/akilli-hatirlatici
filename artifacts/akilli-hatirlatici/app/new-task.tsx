@@ -267,6 +267,24 @@ export default function NewTaskScreen() {
             {reminderMode === 'konum' && (
               <>
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                {(() => {
+                  const cat = data.categories.find((c) => c.id === categoryId);
+                  return cat?.locationReminder ? (
+                    <Pressable
+                      onPress={() => setLocationReminder(cat.locationReminder!)}
+                      style={[
+                        styles.catLocBtn,
+                        { backgroundColor: colors.muted, borderRadius: colors.radius },
+                      ]}
+                    >
+                      <Ionicons name="location" size={16} color={colors.primary} />
+                      <Text style={{ color: colors.primary, fontSize: 14, marginLeft: 6 }}>
+                        {cat.name} konumunu kullan
+                        {cat.locationReminder.address ? ` — ${cat.locationReminder.address}` : ''}
+                      </Text>
+                    </Pressable>
+                  ) : null;
+                })()}
                 <LocationPicker
                   value={locationReminder}
                   onChange={setLocationReminder}
@@ -310,5 +328,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   divider: { height: 1, marginTop: 20, marginBottom: 4 },
+  catLocBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginBottom: 10,
+  },
   save: { marginTop: 26, paddingVertical: 17, alignItems: 'center' },
 });

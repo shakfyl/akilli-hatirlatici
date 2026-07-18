@@ -22,7 +22,7 @@ interface Props {
   defaultRadius: number;
 }
 
-const RADIUS_OPTIONS = [50, 100, 200, 500, 1000];
+const RADIUS_OPTIONS = [5, 10, 25, 50, 100, 200, 500, 1000];
 
 export function LocationPicker({ value, onChange, defaultRadius }: Props) {
   const colors = useColors();

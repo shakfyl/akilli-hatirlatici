@@ -22,7 +22,7 @@ import { useApp } from '@/contexts/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { Card, PageHeader, Pill } from '@/components/ui';
 
-const RADIUS_OPTIONS = [100, 200, 500, 1000] as const;
+const RADIUS_OPTIONS = [5, 10, 25, 50, 100, 200, 500, 1000] as const;
 
 export default function CategoryLocationScreen() {
   const { data, updateCategory } = useApp();
