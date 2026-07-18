@@ -9,7 +9,7 @@ router = "expo-domain"
 name = "expo"
 ensurePreviewReachable = "/status"
 paths = [ "/" ]
-localPort = 26259
+localPort = 8080
 
 [services.development]
 run = "pnpm --filter @workspace/akilli-hatirlatici run dev"
@@ -19,5 +19,5 @@ build = [ "pnpm", "--filter", "@workspace/akilli-hatirlatici", "run", "build" ]
 run = [ "pnpm", "--filter", "@workspace/akilli-hatirlatici", "run", "serve" ]
 
 [services.env]
-PORT = "26259"
+PORT = "8080"
 BASE_PATH = "/"
