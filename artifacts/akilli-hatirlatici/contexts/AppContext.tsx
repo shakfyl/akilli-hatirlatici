@@ -9,14 +9,21 @@ import React, {
 import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seedData } from '@/data/seed';
-import { configureNotifications, scheduleTaskNotification } from '@/services/notifications';
+import {
+  configureNotifications,
+  schedulePaymentNotification,
+  scheduleTaskNotification,
+} from '@/services/notifications';
 import { syncGeofencing } from '@/services/geofencing';
 import {
+  ActiveTimer,
   AppData,
   AppSettings,
   Category,
+  Payment,
   Routine,
   ShoppingList,
+  StudySession,
   Task,
 } from '@/types/app';
 import { addDays, nextRepeatDate, today } from '@/utils/date';
@@ -28,16 +35,31 @@ type Ctx = {
   data: AppData;
   ready: boolean;
   dark: boolean;
+  // Tasks
   addTask: (t: Omit<Task, 'id' | 'createdAt' | 'completed'>) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
+  // Categories
   addCategory: (c: Category) => void;
+  // Shopping lists
   setShoppingLists: (v: ShoppingList[]) => void;
   addShoppingList: (name: string) => void;
   deleteShoppingList: (id: string) => void;
+  // Routines
   addRoutine: (title: string, intervalDays: number, categoryId: string) => void;
   deleteRoutine: (id: string) => void;
   completeRoutine: (id: string) => void;
+  // Payments
+  addPayment: (p: Omit<Payment, 'id' | 'createdAt' | 'paid'>) => void;
+  togglePayment: (id: string) => void;
+  deletePayment: (id: string) => void;
+  // Study sessions
+  addStudySession: (s: Omit<StudySession, 'id' | 'createdAt'>) => void;
+  updateStudySession: (id: string, s: Partial<StudySession>) => void;
+  deleteStudySession: (id: string) => void;
+  // Active timer
+  setActiveTimer: (t: ActiveTimer | undefined) => void;
+  // Settings
   updateSettings: (s: Partial<AppSettings>) => void;
   resetData: () => void;
   reloadSamples: () => void;
@@ -45,7 +67,6 @@ type Ctx = {
 
 const Context = createContext<Ctx>({} as Ctx);
 
-// Defaults for new settings fields added after initial release.
 function applySettingsDefaults(s: Partial<AppSettings>): AppSettings {
   return {
     theme: 'system',
@@ -61,25 +82,42 @@ function applySettingsDefaults(s: Partial<AppSettings>): AppSettings {
   };
 }
 
+/** Ensure new top-level AppData fields exist when loading old persisted data. */
+function applyDataDefaults(d: Partial<AppData>): AppData {
+  const seed = seedData();
+  return {
+    tasks: d.tasks ?? seed.tasks,
+    categories: d.categories ?? seed.categories,
+    shoppingLists: d.shoppingLists ?? seed.shoppingLists,
+    routines: d.routines ?? seed.routines,
+    settings: applySettingsDefaults(d.settings ?? {}),
+    payments: d.payments ?? [],
+    studySessions: d.studySessions ?? [],
+    activeTimer: d.activeTimer,
+  };
+}
+
+function nextPaymentDueDate(dueDate: string, repeat: Payment['repeat']): string | null {
+  // Reuse the same logic as task repeats.
+  return nextRepeatDate(dueDate, repeat);
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
   const [data, setData] = useState<AppData>(seedData);
   const [ready, setReady] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load persisted data.
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw) as AppData;
-          // Merge in any new settings fields so old persisted data stays compatible.
-          parsed.settings = applySettingsDefaults(parsed.settings);
-          setData(parsed);
+          const parsed = JSON.parse(raw) as Partial<AppData>;
+          setData(applyDataDefaults(parsed));
         }
       } catch {
-        // Corrupt local storage falls back to seed data rather than crashing.
+        // Corrupt storage falls back to seed data.
       } finally {
         setReady(true);
       }
@@ -98,18 +136,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [data, ready]);
 
-  // Notification setup.
   useEffect(() => {
     if (ready && data.settings.onboardingDone && data.settings.notifications) {
       configureNotifications();
     }
   }, [ready, data.settings.onboardingDone, data.settings.notifications]);
 
-  // Geofencing sync — runs whenever tasks or location settings change.
   useEffect(() => {
     if (!ready || !data.settings.onboardingDone || Platform.OS === 'web') return;
     syncGeofencing(data.tasks, data.settings, data.categories).catch(() => {});
-  }, [ready, data.tasks, data.settings.locationReminders, data.settings.backgroundLocation, data.categories, data.settings.onboardingDone]);
+  }, [
+    ready,
+    data.tasks,
+    data.settings.locationReminders,
+    data.settings.backgroundLocation,
+    data.categories,
+    data.settings.onboardingDone,
+  ]);
 
   const dark =
     data.settings.theme === 'dark' ||
@@ -120,6 +163,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       data,
       ready,
       dark,
+
+      // ── Tasks ──────────────────────────────────────────────────────────
       addTask: (t) => {
         const task: Task = {
           ...t,
@@ -130,6 +175,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setData((d) => ({ ...d, tasks: [task, ...d.tasks] }));
         if (Platform.OS !== 'web') scheduleTaskNotification(task);
       },
+
       toggleTask: (id) =>
         setData((d) => {
           const source = d.tasks.find((x) => x.id === id);
@@ -160,11 +206,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           return { ...d, tasks };
         }),
+
       deleteTask: (id) =>
         setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) })),
+
+      // ── Categories ─────────────────────────────────────────────────────
       addCategory: (c) =>
         setData((d) => ({ ...d, categories: [...d.categories, c] })),
-      setShoppingLists: (shoppingLists) => setData((d) => ({ ...d, shoppingLists })),
+
+      // ── Shopping lists ─────────────────────────────────────────────────
+      setShoppingLists: (shoppingLists) =>
+        setData((d) => ({ ...d, shoppingLists })),
+
       addShoppingList: (name) =>
         setData((d) => ({
           ...d,
@@ -173,11 +226,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             { id: generateId(), name, icon: 'bag', color: '#6366F1', items: [] },
           ],
         })),
+
       deleteShoppingList: (id) =>
         setData((d) => ({
           ...d,
           shoppingLists: d.shoppingLists.filter((l) => l.id !== id),
         })),
+
+      // ── Routines ───────────────────────────────────────────────────────
       addRoutine: (title, intervalDays, categoryId) =>
         setData((d) => ({
           ...d,
@@ -194,8 +250,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             },
           ],
         })),
+
       deleteRoutine: (id) =>
         setData((d) => ({ ...d, routines: d.routines.filter((r) => r.id !== id) })),
+
       completeRoutine: (id) =>
         setData((d) => ({
           ...d,
@@ -213,11 +271,99 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : r,
           ),
         })),
+
+      // ── Payments ───────────────────────────────────────────────────────
+      addPayment: (p) => {
+        const payment: Payment = {
+          ...p,
+          id: generateId(),
+          createdAt: new Date().toISOString(),
+          paid: false,
+          // Normalise amount to 2 decimal places.
+          amount: Math.round(p.amount * 100) / 100,
+        };
+        setData((d) => ({ ...d, payments: [payment, ...d.payments] }));
+        if (Platform.OS !== 'web') schedulePaymentNotification(payment);
+      },
+
+      togglePayment: (id) =>
+        setData((d) => {
+          const source = d.payments.find((x) => x.id === id);
+          if (!source) return d;
+          const paying = !source.paid;
+          let payments = d.payments.map((x) =>
+            x.id === id
+              ? {
+                  ...x,
+                  paid: paying,
+                  paidAt: paying ? new Date().toISOString() : undefined,
+                }
+              : x,
+          );
+          // Create next occurrence for repeating payments when marking paid.
+          if (paying) {
+            const next = nextPaymentDueDate(source.dueDate, source.repeat);
+            if (next) {
+              const clone: Payment = {
+                ...source,
+                id: generateId(),
+                dueDate: next,
+                paid: false,
+                paidAt: undefined,
+                createdAt: new Date().toISOString(),
+              };
+              payments = [clone, ...payments];
+              if (Platform.OS !== 'web') schedulePaymentNotification(clone);
+            }
+          }
+          return { ...d, payments };
+        }),
+
+      deletePayment: (id) =>
+        setData((d) => ({ ...d, payments: d.payments.filter((x) => x.id !== id) })),
+
+      // ── Study sessions ─────────────────────────────────────────────────
+      addStudySession: (s) => {
+        const session: StudySession = {
+          ...s,
+          id: generateId(),
+          createdAt: new Date().toISOString(),
+        };
+        setData((d) => ({
+          ...d,
+          studySessions: [session, ...d.studySessions],
+        }));
+      },
+
+      updateStudySession: (id, s) =>
+        setData((d) => ({
+          ...d,
+          studySessions: d.studySessions.map((x) =>
+            x.id === id ? { ...x, ...s } : x,
+          ),
+        })),
+
+      deleteStudySession: (id) =>
+        setData((d) => ({
+          ...d,
+          studySessions: d.studySessions.filter((x) => x.id !== id),
+        })),
+
+      // ── Active timer ────────────────────────────────────────────────────
+      setActiveTimer: (t) =>
+        setData((d) => ({ ...d, activeTimer: t })),
+
+      // ── Settings ────────────────────────────────────────────────────────
       updateSettings: (s) =>
         setData((d) => ({ ...d, settings: { ...d.settings, ...s } })),
+
       resetData: () => setData(seedData()),
+
       reloadSamples: () =>
-        setData((d) => ({ ...seedData(), settings: { ...d.settings, onboardingDone: true } })),
+        setData((d) => ({
+          ...seedData(),
+          settings: { ...d.settings, onboardingDone: true },
+        })),
     }),
     [data, ready, dark],
   );

@@ -40,6 +40,7 @@ export default function NewTaskScreen() {
   const [date, setDate] = useState(today());
   const [time, setTime] = useState('09:00');
   const [fee, setFee] = useState('');
+  const [teacherName, setTeacherName] = useState('');
   const [categoryId, setCategoryId] = useState(data.categories[0]?.id || 'diger');
   const [priority, setPriority] = useState<'dusuk' | 'normal' | 'yuksek'>('normal');
   const [repeat, setRepeat] = useState<RepeatType>('tek');
@@ -66,7 +67,6 @@ export default function NewTaskScreen() {
       return;
     }
 
-    // Only attach location if coordinates are actually set.
     const hasLocation =
       locationReminder !== null &&
       (locationReminder.latitude !== 0 || locationReminder.longitude !== 0);
@@ -79,13 +79,18 @@ export default function NewTaskScreen() {
       categoryId,
       priority,
       notification,
-      repeat: { type: repeat, interval: repeat === 'aralik' ? Math.max(1, Number(interval) || 1) : undefined },
+      repeat: {
+        type: repeat,
+        interval: repeat === 'aralik' ? Math.max(1, Number(interval) || 1) : undefined,
+      },
       subtasks: [],
       note: '',
       color: '#6366F1',
       icon: 'checkmark',
       kind,
       lessonFee: kind === 'private_lesson' ? Number(fee) || 0 : undefined,
+      teacherName:
+        kind === 'private_lesson' && teacherName.trim() ? teacherName.trim() : undefined,
       locationReminder: hasLocation ? locationReminder : undefined,
     });
     router.back();
@@ -101,14 +106,22 @@ export default function NewTaskScreen() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
         <View style={styles.pills}>
-          <Pill label="Standart görev" active={kind === 'standard'} onPress={() => setKind('standard')} />
-          <Pill label="Özel ders" active={kind === 'private_lesson'} onPress={() => setKind('private_lesson')} />
+          <Pill
+            label="Standart görev"
+            active={kind === 'standard'}
+            onPress={() => setKind('standard')}
+          />
+          <Pill
+            label="Özel ders"
+            active={kind === 'private_lesson'}
+            onPress={() => setKind('private_lesson')}
+          />
         </View>
 
         <TextInput
           value={title}
           onChangeText={setTitle}
-          placeholder="Görev başlığı"
+          placeholder={kind === 'private_lesson' ? 'Ders adı' : 'Görev başlığı'}
           placeholderTextColor={colors.mutedForeground}
           style={inputStyle}
         />
@@ -139,20 +152,34 @@ export default function NewTaskScreen() {
         </View>
 
         {kind === 'private_lesson' ? (
-          <TextInput
-            value={fee}
-            onChangeText={setFee}
-            placeholder="Ders ücreti (₺)"
-            placeholderTextColor={colors.mutedForeground}
-            keyboardType="numeric"
-            style={[inputStyle, { marginTop: 12 }]}
-          />
+          <>
+            <TextInput
+              value={teacherName}
+              onChangeText={setTeacherName}
+              placeholder="Öğretmen adı (opsiyonel)"
+              placeholderTextColor={colors.mutedForeground}
+              style={[inputStyle, { marginTop: 12 }]}
+            />
+            <TextInput
+              value={fee}
+              onChangeText={setFee}
+              placeholder="Ders ücreti (₺)"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="numeric"
+              style={[inputStyle, { marginTop: 12 }]}
+            />
+          </>
         ) : (
           <>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>Kategori</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {data.categories.map((c) => (
-                <Pill key={c.id} label={c.name} active={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
+                <Pill
+                  key={c.id}
+                  label={c.name}
+                  active={categoryId === c.id}
+                  onPress={() => setCategoryId(c.id)}
+                />
               ))}
             </ScrollView>
           </>
@@ -161,7 +188,12 @@ export default function NewTaskScreen() {
         <Text style={[styles.label, { color: colors.mutedForeground }]}>Öncelik</Text>
         <View style={styles.pills}>
           {(['dusuk', 'normal', 'yuksek'] as const).map((p, i) => (
-            <Pill key={p} label={['Düşük', 'Normal', 'Yüksek'][i]} active={priority === p} onPress={() => setPriority(p)} />
+            <Pill
+              key={p}
+              label={['Düşük', 'Normal', 'Yüksek'][i]}
+              active={priority === p}
+              onPress={() => setPriority(p)}
+            />
           ))}
         </View>
 
@@ -191,7 +223,6 @@ export default function NewTaskScreen() {
           />
         </View>
 
-        {/* Location reminder — only shown on native or if location reminders enabled */}
         {(Platform.OS !== 'web' || data.settings.locationReminders) && (
           <>
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -207,7 +238,9 @@ export default function NewTaskScreen() {
           onPress={save}
           style={[styles.save, { backgroundColor: colors.primary, borderRadius: colors.radius }]}
         >
-          <Text style={{ color: colors.primaryForeground, fontWeight: '800', fontSize: 16 }}>Görevi kaydet</Text>
+          <Text style={{ color: colors.primaryForeground, fontWeight: '800', fontSize: 16 }}>
+            Görevi kaydet
+          </Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -228,7 +261,11 @@ const styles = StyleSheet.create({
   input: { paddingHorizontal: 15, paddingVertical: 13, fontSize: 15 },
   row2: { flexDirection: 'row', marginTop: 12 },
   label: { fontSize: 13, fontWeight: '600', marginTop: 6, marginBottom: 10 },
-  notifyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  notifyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   divider: { height: 1, marginTop: 20, marginBottom: 4 },
   save: { marginTop: 26, paddingVertical: 17, alignItems: 'center' },
 });

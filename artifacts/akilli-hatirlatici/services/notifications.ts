@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { Task } from '@/types/app';
+import { Payment, Task } from '@/types/app';
 
 export async function configureNotifications(): Promise<boolean> {
   if (Platform.OS === 'web') {
@@ -26,6 +26,10 @@ export async function configureNotifications(): Promise<boolean> {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('tasks', {
         name: 'Görev hatırlatmaları',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+      await Notifications.setNotificationChannelAsync('payments', {
+        name: 'Ödeme hatırlatmaları',
         importance: Notifications.AndroidImportance.HIGH,
       });
     }
@@ -60,5 +64,35 @@ export async function scheduleTaskNotification(task: Task) {
     });
   } catch {
     // Scheduling failures should never block the task from being saved.
+  }
+}
+
+export async function schedulePaymentNotification(payment: Payment) {
+  if (Platform.OS === 'web') return;
+  if (!payment.notification) return;
+  try {
+    const Notifications = await import('expo-notifications');
+    const granted = await configureNotifications();
+    if (!granted) return;
+    const date = new Date(`${payment.dueDate}T${payment.dueTime}:00`);
+    if (date.getTime() <= Date.now()) return;
+    const money = new Intl.NumberFormat('tr-TR', {
+      style: 'currency',
+      currency: 'TRY',
+      maximumFractionDigits: 0,
+    }).format(payment.amount);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `💳 ${payment.title}`,
+        body: `${money} ödeme bugün son gün`,
+        data: { paymentId: payment.id },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date,
+      },
+    });
+  } catch {
+    // Non-fatal.
   }
 }

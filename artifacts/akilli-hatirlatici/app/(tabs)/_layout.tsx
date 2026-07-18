@@ -45,6 +45,14 @@ function NativeTabLayout() {
           <Icon sf={{ default: 'cart', selected: 'cart.fill' }} />
           <Label>Listeler</Label>
         </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="payments">
+          <Icon sf={{ default: 'creditcard', selected: 'creditcard.fill' }} />
+          <Label>Ödemeler</Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="timer">
+          <Icon sf={{ default: 'stopwatch', selected: 'stopwatch.fill' }} />
+          <Label>Sayaç</Label>
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="stats">
           <Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} />
           <Label>İstatistik</Label>
@@ -111,6 +119,20 @@ function ClassicTabLayout() {
           options={{
             title: 'Listeler',
             tabBarIcon: ({ color, size }) => <Feather name="shopping-bag" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="payments"
+          options={{
+            title: 'Ödemeler',
+            tabBarIcon: ({ color, size }) => <Feather name="credit-card" size={size} color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="timer"
+          options={{
+            title: 'Sayaç',
+            tabBarIcon: ({ color, size }) => <Feather name="clock" size={size} color={color} />,
           }}
         />
         <Tabs.Screen

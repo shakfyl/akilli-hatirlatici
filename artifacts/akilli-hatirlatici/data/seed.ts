@@ -127,4 +127,7 @@ export const seedData = (): AppData => ({
     defaultRadius: 100,
     backgroundLocation: false,
   },
+  payments: [],
+  studySessions: [],
+  activeTimer: undefined,
 });

@@ -49,6 +49,7 @@ export const nextRepeatDate = (date: string, rule: RepeatRule) => {
   if (rule.type === 'gunluk') d.setDate(d.getDate() + 1);
   if (rule.type === 'haftalik') d.setDate(d.getDate() + 7);
   if (rule.type === 'aylik') d.setMonth(d.getMonth() + 1);
+  if (rule.type === 'yillik') d.setFullYear(d.getFullYear() + 1);
   if (rule.type === 'aralik') d.setDate(d.getDate() + (rule.interval || 1));
   if (rule.type === 'hafta_ici') {
     do {
@@ -72,6 +73,7 @@ export const repeatLabel = (r: RepeatRule) =>
     hafta_ici: 'Hafta içi',
     haftalik: 'Her hafta',
     aylik: 'Her ay',
+    yillik: 'Her yıl',
     belirli_gunler: 'Belirli günlerde',
     aralik: `Her ${r.interval || 1} günde bir`,
   })[r.type];
