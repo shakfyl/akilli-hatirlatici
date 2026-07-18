@@ -23,6 +23,13 @@ export interface Subtask {
 
 export type TaskKind = 'standard' | 'private_lesson';
 
+export interface LocationReminder {
+  latitude: number;
+  longitude: number;
+  radius: number; // metres, 50–1000
+  address?: string; // human-readable label
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -42,6 +49,7 @@ export interface Task {
   createdAt: string;
   kind: TaskKind;
   lessonFee?: number;
+  locationReminder?: LocationReminder;
 }
 
 export interface Category {
@@ -90,6 +98,9 @@ export interface AppSettings {
   weekStartsMonday: boolean;
   showCompleted: boolean;
   onboardingDone: boolean;
+  locationReminders: boolean;
+  defaultRadius: number;
+  backgroundLocation: boolean;
 }
 
 export interface AppData {

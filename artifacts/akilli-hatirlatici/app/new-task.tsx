@@ -16,7 +16,8 @@ import { router } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { Pill } from '@/components/ui';
-import { RepeatType, TaskKind } from '@/types/app';
+import { LocationPicker } from '@/components/LocationPicker';
+import { LocationReminder, RepeatType, TaskKind } from '@/types/app';
 import { today } from '@/utils/date';
 
 const repeatOptions: [RepeatType, string][] = [
@@ -44,6 +45,7 @@ export default function NewTaskScreen() {
   const [repeat, setRepeat] = useState<RepeatType>('tek');
   const [interval, setInterval] = useState('3');
   const [notification, setNotification] = useState(true);
+  const [locationReminder, setLocationReminder] = useState<LocationReminder | null>(null);
 
   const inputStyle = [
     styles.input,
@@ -63,6 +65,12 @@ export default function NewTaskScreen() {
       Alert.alert('Saat hatalı', 'Saati SS:DD biçiminde gir.');
       return;
     }
+
+    // Only attach location if coordinates are actually set.
+    const hasLocation =
+      locationReminder !== null &&
+      (locationReminder.latitude !== 0 || locationReminder.longitude !== 0);
+
     addTask({
       title: title.trim(),
       description,
@@ -78,6 +86,7 @@ export default function NewTaskScreen() {
       icon: 'checkmark',
       kind,
       lessonFee: kind === 'private_lesson' ? Number(fee) || 0 : undefined,
+      locationReminder: hasLocation ? locationReminder : undefined,
     });
     router.back();
   };
@@ -182,6 +191,18 @@ export default function NewTaskScreen() {
           />
         </View>
 
+        {/* Location reminder — only shown on native or if location reminders enabled */}
+        {(Platform.OS !== 'web' || data.settings.locationReminders) && (
+          <>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <LocationPicker
+              value={locationReminder}
+              onChange={setLocationReminder}
+              defaultRadius={data.settings.defaultRadius}
+            />
+          </>
+        )}
+
         <Pressable
           onPress={save}
           style={[styles.save, { backgroundColor: colors.primary, borderRadius: colors.radius }]}
@@ -208,5 +229,6 @@ const styles = StyleSheet.create({
   row2: { flexDirection: 'row', marginTop: 12 },
   label: { fontSize: 13, fontWeight: '600', marginTop: 6, marginBottom: 10 },
   notifyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  divider: { height: 1, marginTop: 20, marginBottom: 4 },
   save: { marginTop: 26, paddingVertical: 17, alignItems: 'center' },
 });

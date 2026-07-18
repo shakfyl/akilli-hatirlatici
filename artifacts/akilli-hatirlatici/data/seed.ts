@@ -123,5 +123,8 @@ export const seedData = (): AppData => ({
     weekStartsMonday: true,
     showCompleted: true,
     onboardingDone: false,
+    locationReminders: false,
+    defaultRadius: 100,
+    backgroundLocation: false,
   },
 });

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Akıllı Hatırlatıcı",
     "slug": "akilli-hatirlatici",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "akilli-hatirlatici",
@@ -14,9 +14,21 @@
       "backgroundColor": "#F5F6FC"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Konum tabanlı hatırlatmalar için konum erişimi gereklidir.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Arka planda çalışan konum hatırlatmaları için her zaman konum erişimi gereklidir.",
+        "NSLocationAlwaysUsageDescription": "Arka planda çalışan konum hatırlatmaları için her zaman konum erişimi gereklidir.",
+        "UIBackgroundModes": ["location", "fetch"]
+      }
     },
-    "android": {},
+    "android": {
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
     "web": {
       "favicon": "./assets/images/favicon.png"
     },
@@ -28,7 +40,23 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Arka planda çalışan konum hatırlatmaları için her zaman konum erişimi gereklidir.",
+          "locationWhenInUsePermission": "Konum tabanlı hatırlatmalar için konum erişimi gereklidir.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#6366F1"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

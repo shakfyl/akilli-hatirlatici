@@ -10,6 +10,7 @@ import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seedData } from '@/data/seed';
 import { configureNotifications, scheduleTaskNotification } from '@/services/notifications';
+import { syncGeofencing } from '@/services/geofencing';
 import {
   AppData,
   AppSettings,
@@ -44,17 +45,39 @@ type Ctx = {
 
 const Context = createContext<Ctx>({} as Ctx);
 
+// Defaults for new settings fields added after initial release.
+function applySettingsDefaults(s: Partial<AppSettings>): AppSettings {
+  return {
+    theme: 'system',
+    notifications: true,
+    snoozeMinutes: 10,
+    weekStartsMonday: true,
+    showCompleted: true,
+    onboardingDone: false,
+    locationReminders: false,
+    defaultRadius: 100,
+    backgroundLocation: false,
+    ...s,
+  };
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
   const [data, setData] = useState<AppData>(seedData);
   const [ready, setReady] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Load persisted data.
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) setData(JSON.parse(raw));
+        if (raw) {
+          const parsed = JSON.parse(raw) as AppData;
+          // Merge in any new settings fields so old persisted data stays compatible.
+          parsed.settings = applySettingsDefaults(parsed.settings);
+          setData(parsed);
+        }
       } catch {
         // Corrupt local storage falls back to seed data rather than crashing.
       } finally {
@@ -63,6 +86,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // Debounced persist.
   useEffect(() => {
     if (!ready) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -74,11 +98,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [data, ready]);
 
+  // Notification setup.
   useEffect(() => {
     if (ready && data.settings.onboardingDone && data.settings.notifications) {
       configureNotifications();
     }
   }, [ready, data.settings.onboardingDone, data.settings.notifications]);
+
+  // Geofencing sync — runs whenever tasks or location settings change.
+  useEffect(() => {
+    if (!ready || !data.settings.onboardingDone || Platform.OS === 'web') return;
+    syncGeofencing(data.tasks, data.settings, data.categories).catch(() => {});
+  }, [ready, data.tasks, data.settings.locationReminders, data.settings.backgroundLocation, data.categories, data.settings.onboardingDone]);
 
   const dark =
     data.settings.theme === 'dark' ||
