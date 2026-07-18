@@ -1,0 +1,184 @@
+Mevcut projeyi baştan yazma. Mevcut kod yapısını, tasarımı, veritabanını, kayıtlı verileri ve çalışan tüm özellikleri koru. Hiçbir özelliği kaldırma veya bozma. Sadece aşağıdaki özellikleri mevcut uygulamaya profesyonelce entegre et.
+
+1. Genel Ödemeler Bölümü
+
+Mevcut özel ders ücret sistemi kaldırılmasın. Bunun yanında ayrı bir Ödemeler bölümü oluştur.
+
+Her ödeme için şu alanlar olsun:
+
+Ödeme başlığı
+Kategori
+Tutar
+Son ödeme tarihi
+Saat
+Açıklama
+Tek seferlik veya tekrarlayan ödeme
+Ödendi / ödenmedi durumu
+
+Ödeme kategorileri:
+
+Fatura
+Abonelik
+Kira
+Taksit
+Okul
+Alışveriş
+Sağlık
+Diğer
+
+Bir ödeme ödendi olarak işaretlendiğinde harcama istatistiklerine eklensin. Ödendi işareti kaldırılırsa tutar istatistiklerden geri düşsün. Aynı ödeme iki kez hesaplanmasın.
+
+Tekrarlayan ödemeler için günlük, haftalık, aylık veya yıllık tekrar seçenekleri olsun. Ödeme tarihi yaklaşınca bildirim göndersin. Yaklaşan ve geciken ödemeler ayrı listelensin.
+
+Ödemeler bölümünde şunlar gösterilsin:
+
+Bugün ödenen toplam
+Bu ay ödenen toplam
+Bu yıl ödenen toplam
+Genel toplam
+Yaklaşan ödemeler
+Geciken ödemeler
+2. Gelişmiş Özel Ders Takibi
+
+Mevcut özel ders sistemi korunsun.
+
+Her ders için şu bilgiler saklansın:
+
+Ders adı
+Öğretmen adı
+Tarih
+Saat
+Ücret
+Not
+Tamamlandı durumu
+
+Bir ders tamamlandı olarak işaretlendiğinde:
+
+Ders ücreti toplam ders harcamasına eklensin.
+Alınan ders sayısı 1 artsın.
+Ders çalışma geçmişine kaydedilsin.
+
+Tamamlandı işareti kaldırılırsa:
+
+Ücret ders harcamasından düşsün.
+Ders sayısı 1 azalsın.
+
+Aynı ders hiçbir durumda iki kez sayılmasın.
+
+Özel ders istatistiklerinde şunlar gösterilsin:
+
+Bugün alınan ders sayısı
+Bu hafta alınan ders sayısı
+Bu ay alınan ders sayısı
+Bu yıl alınan ders sayısı
+Toplam alınan ders sayısı
+Bugünkü ders harcaması
+Bu ayki ders harcaması
+Bu yılki ders harcaması
+Toplam ders harcaması
+Ders başına ortalama ücret
+Ders türüne göre alınan ders sayısı
+Öğretmene göre toplam ders sayısı ve harcama
+3. Ders Çalışma Sayacı
+
+Ders çalışırken süre tutmak isteyen kullanıcılar için ayrı bir Çalışma Sayacı bölümü oluştur.
+
+Kullanıcı sayaç başlamadan önce:
+
+Ders seçebilsin
+Konu yazabilsin
+İsteğe bağlı açıklama ekleyebilsin
+
+Sayaçta şu butonlar olsun:
+
+Başlat
+Duraklat
+Devam et
+Bitir
+Sıfırla
+
+Sayaç çalışırken uygulama arka plana alınsa veya telefonun ekranı kilitlense bile süre kaybolmasın. Bunun için yalnızca ekranda artan bir sayaç kullanma; başlangıç zamanı ve geçen süre üzerinden güvenilir şekilde hesapla.
+
+Uygulama kapanıp tekrar açıldığında aktif sayaç varsa kaldığı yerden devam edebilsin.
+
+Sayaç bitirildiğinde kullanıcıya kayıt ön izlemesi göster ve çalışma kaydını kaydet.
+
+Her çalışma kaydında şu bilgiler olsun:
+
+Ders
+Konu
+Açıklama
+Tarih
+Başlangıç saati
+Bitiş saati
+Toplam çalışma süresi
+Duraklatılan toplam süre
+
+Kullanıcı geçmiş çalışma kayıtlarını görüntüleyebilsin, düzenleyebilsin ve silebilsin.
+
+4. Çalışma İstatistikleri
+
+İstatistikler ekranına çalışma süresi verilerini ekle:
+
+Bugün çalışılan süre
+Bu hafta çalışılan süre
+Bu ay çalışılan süre
+Bu yıl çalışılan süre
+Toplam çalışma süresi
+Günlük ortalama çalışma süresi
+Ders bazında toplam çalışma süresi
+En çok çalışılan ders
+En uzun çalışma oturumu
+Toplam çalışma oturumu sayısı
+Son 7 günlük çalışma grafiği
+Son 30 günlük çalışma grafiği
+
+Süreleri kullanıcı dostu biçimde göster. Örneğin:
+
+45 dakika
+1 saat 25 dakika
+12 saat 10 dakika
+
+Grafiklerin mevcut uygulamanın tasarımına uyumlu olmasını sağla.
+
+İleride Pomodoro özelliği eklenebilmesi için sayaç altyapısını modüler tasarla, ancak şu an Pomodoro özelliği ekleme.
+
+5. Genel İstatistik Özeti
+
+İstatistikler ekranında ayrı kartlar oluştur:
+
+Özel Dersler
+Toplam ders sayısı
+Toplam ders harcaması
+Ders başına ortalama ücret
+Diğer Ödemeler
+Bugünkü ödeme
+Bu ayki ödeme
+Bu yılki ödeme
+Toplam ödeme
+Genel Harcama
+Özel ders harcamaları ile diğer ödemelerin toplamı
+Çalışma
+Bugünkü çalışma süresi
+Bu haftaki çalışma süresi
+Toplam çalışma süresi
+Toplam çalışma oturumu
+
+Özel ders harcamaları ve diğer ödemeler ayrı ayrı görüntülenebilsin. Ayrıca birleşik genel toplam da gösterilsin.
+
+6. Teknik Gereksinimler
+Mevcut projeyi baştan oluşturma.
+Mevcut tasarım dilini değiştirme.
+Mevcut özellikleri kaldırma.
+Kayıtlı kullanıcı verilerini silme veya sıfırlama.
+Mevcut veritabanını geriye dönük uyumlu şekilde güncelle.
+Supabase entegrasyonunu koru.
+Yeni ödeme, ders ve çalışma kayıtlarını Supabase ile senkronize et.
+Gerekli veritabanı tablolarını ve migration dosyalarını oluştur.
+Ortam değişkenlerini kodun içine yazma.
+Android ve iOS ile uyumlu çalış.
+Aynı kaydın iki kez hesaplanmasını önle.
+Para hesaplamalarında kayan nokta hatası oluşturma; tutarları güvenilir bir biçimde sakla.
+Tarih ve saat hesaplamalarında cihazın yerel saat dilimini dikkate al.
+Uygulamanın mevcut çalışan halini bozmadan önce mevcut yapıyı incele, ardından yalnızca gerekli dosyalarda değişiklik yap.
+İşlem sonunda değiştirilen dosyaları, eklenen tabloları ve test edilen özellikleri kısa bir rapor halinde bildir.

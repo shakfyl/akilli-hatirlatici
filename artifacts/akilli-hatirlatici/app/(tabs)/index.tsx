@@ -35,7 +35,7 @@ export default function HomeScreen() {
   const pct = todayTasks.length ? Math.round((done / todayTasks.length) * 100) : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + 12 }}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: Platform.OS === 'web' ? 190 : 150, paddingTop: 8 }}
         showsVerticalScrollIndicator={false}
