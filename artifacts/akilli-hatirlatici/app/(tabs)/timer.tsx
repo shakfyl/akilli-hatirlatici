@@ -28,37 +28,39 @@ export default function TimerScreen() {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
 
-  // Force re-render every second when timer is running
-  const [, setTick] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const timer = data.activeTimer;
-  const isRunning = !!timer && !timer.pausedAt;
 
-  // Tick interval
+  // displayMs is always current — driven directly by setInterval so the React
+  // Compiler cannot optimise the re-render away (unlike the unused-tick pattern).
+  const [displayMs, setDisplayMs] = useState(0);
+  const timerRef = useRef<typeof timer>(undefined);
+  timerRef.current = timer;
+
   useEffect(() => {
-    if (isRunning) {
-      intervalRef.current = setInterval(() => setTick((t) => t + 1), 1000);
-    } else {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [isRunning]);
+    // Immediately snapshot the current elapsed time whenever the timer changes.
+    setDisplayMs(timer ? computeElapsedMs(timer) : 0);
 
-  // Recompute on app foreground resume
+    if (!timer || timer.pausedAt) return; // Paused or no timer — no interval needed.
+
+    const id = setInterval(() => {
+      if (timerRef.current) setDisplayMs(computeElapsedMs(timerRef.current));
+    }, 1000);
+    return () => clearInterval(id);
+  // Re-run only when meaningful timer fields change (avoids re-running on every render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer?.startedAt, timer?.pausedAt, timer?.totalPausedMs]);
+
+  // Refresh when the app returns to foreground (handles background time drift).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setTick((t) => t + 1);
+      if (state === 'active' && timerRef.current) {
+        setDisplayMs(computeElapsedMs(timerRef.current));
+      }
     });
     return () => sub.remove();
   }, []);
 
-  const elapsedMs = timer ? computeElapsedMs(timer) : 0;
+  const elapsedMs = displayMs;
 
   const lessonTasks = data.tasks.filter((t) => t.kind === 'private_lesson');
 
@@ -107,53 +109,48 @@ export default function TimerScreen() {
 
   const handleFinish = () => {
     if (!timer) return;
-    // Ensure timer is paused to freeze the elapsed time for display.
-    const frozenTimer = timer.pausedAt
-      ? timer
-      : { ...timer, pausedAt: new Date().toISOString() };
+    const endedAt = timer.pausedAt ?? new Date().toISOString();
+    const frozenTimer = { ...timer, pausedAt: endedAt };
     const durationMs = computeElapsedMs(frozenTimer);
-    const pausedMs =
-      frozenTimer.totalPausedMs +
-      (frozenTimer.pausedAt
-        ? new Date(frozenTimer.pausedAt).getTime() -
-          new Date(frozenTimer.startedAt).getTime() -
-          durationMs
-        : 0);
-    const endedAt = frozenTimer.pausedAt ?? new Date().toISOString();
+    const pausedMs = frozenTimer.totalPausedMs; // accumulated pauses only
     const dateStr = frozenTimer.startedAt.slice(0, 10);
     const startTime = frozenTimer.startedAt.slice(11, 16);
     const endTime = endedAt.slice(11, 16);
+    const lessonTask = frozenTimer.lessonTaskId
+      ? data.tasks.find((t) => t.id === frozenTimer.lessonTaskId)
+      : null;
 
-    Alert.alert(
-      '✅ Çalışma bitti',
-      `Ders: ${
-        frozenTimer.lessonTaskId
-          ? (data.tasks.find((t) => t.id === frozenTimer.lessonTaskId)?.title ?? '—')
-          : 'Genel'
-      }\nKonu: ${frozenTimer.subject}\nSüre: ${formatDuration(durationMs)}\nBaşlangıç: ${startTime} → Bitiş: ${endTime}`,
-      [
-        { text: 'İptal', style: 'cancel' },
-        {
-          text: 'Kaydet',
-          onPress: () => {
-            addStudySession({
-              lessonTaskId: frozenTimer.lessonTaskId,
-              subject: frozenTimer.subject,
-              description: frozenTimer.description,
-              date: dateStr,
-              startedAt: frozenTimer.startedAt,
-              endedAt,
-              durationMs,
-              pausedMs: Math.max(0, pausedMs),
-            });
-            setActiveTimer(undefined);
-            setSubject('');
-            setDescription('');
-            setLessonTaskId(undefined);
-          },
+    const lines: string[] = [];
+    if (lessonTask) lines.push(`📚 Ders: ${lessonTask.title}`);
+    if (frozenTimer.subject && frozenTimer.subject !== 'Genel çalışma')
+      lines.push(`📝 Konu: ${frozenTimer.subject}`);
+    lines.push(`⏱ Süre: ${formatDuration(durationMs)}`);
+    lines.push(`🕐 ${startTime} → ${endTime}`);
+    if (pausedMs > 0) lines.push(`⏸ Duraklama: ${formatDuration(pausedMs)}`);
+    if (frozenTimer.description) lines.push(`💬 ${frozenTimer.description}`);
+
+    Alert.alert('✅ Oturum tamamlandı', lines.join('\n'), [
+      { text: 'İptal', style: 'cancel' },
+      {
+        text: 'Kaydet',
+        onPress: () => {
+          addStudySession({
+            lessonTaskId: frozenTimer.lessonTaskId,
+            subject: frozenTimer.subject || 'Genel çalışma',
+            description: frozenTimer.description,
+            date: dateStr,
+            startedAt: frozenTimer.startedAt,
+            endedAt,
+            durationMs,
+            pausedMs: Math.max(0, pausedMs),
+          });
+          setActiveTimer(undefined);
+          setSubject('');
+          setDescription('');
+          setLessonTaskId(undefined);
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const inputStyle = [

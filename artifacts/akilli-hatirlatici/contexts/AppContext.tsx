@@ -41,6 +41,7 @@ type Ctx = {
   deleteTask: (id: string) => void;
   // Categories
   addCategory: (c: Category) => void;
+  updateCategory: (id: string, partial: Partial<Category>) => void;
   // Shopping lists
   setShoppingLists: (v: ShoppingList[]) => void;
   addShoppingList: (name: string) => void;
@@ -142,8 +143,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [ready, data.settings.onboardingDone, data.settings.notifications]);
 
+  // Only call location APIs when the feature is enabled — avoids NSLocation
+  // permission errors on startup in Expo Go / before the user grants permission.
   useEffect(() => {
-    if (!ready || !data.settings.onboardingDone || Platform.OS === 'web') return;
+    if (
+      !ready ||
+      !data.settings.onboardingDone ||
+      !data.settings.locationReminders ||
+      Platform.OS === 'web'
+    )
+      return;
     syncGeofencing(data.tasks, data.settings, data.categories).catch(() => {});
   }, [
     ready,
@@ -213,6 +222,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // ── Categories ─────────────────────────────────────────────────────
       addCategory: (c) =>
         setData((d) => ({ ...d, categories: [...d.categories, c] })),
+
+      updateCategory: (id, partial) =>
+        setData((d) => ({
+          ...d,
+          categories: d.categories.map((c) => (c.id === id ? { ...c, ...partial } : c)),
+        })),
 
       // ── Shopping lists ─────────────────────────────────────────────────
       setShoppingLists: (shoppingLists) =>

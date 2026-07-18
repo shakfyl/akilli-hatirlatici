@@ -61,6 +61,8 @@ export interface Category {
   icon: string;
   color: string;
   custom?: boolean;
+  /** Fixed geofence location for this category (set once by the user). */
+  locationReminder?: LocationReminder;
 }
 
 export interface ShoppingItem {

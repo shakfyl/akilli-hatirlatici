@@ -11,15 +11,18 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
-import type { AppSettings, Task } from '@/types/app';
+import type { AppSettings, Category, Task } from '@/types/app';
 
 const TASK_NAME = 'AKILLI_HATIRLATICI_GEOFENCE';
 const REGISTRY_KEY = 'geofence-registry-v1';
 const TRIGGERED_KEY = 'geofence-triggered-v1';
 
 export interface GeofenceEntry {
-  taskId: string;
+  /** taskId for task entries, categoryId for category entries */
+  id: string;
+  kind: 'task' | 'category';
   title: string;
+  categoryId?: string;
   categoryName: string;
   latitude: number;
   longitude: number;
@@ -47,41 +50,61 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }: TaskManager.TaskManage
 
     const registry: GeofenceEntry[] = registryRaw ? JSON.parse(registryRaw) : [];
     const triggered: string[] = triggeredRaw ? JSON.parse(triggeredRaw) : [];
-    const entry = registry.find((e) => e.taskId === region.identifier);
+    const entry = registry.find((e) => e.id === region.identifier);
     if (!entry) return;
 
     if (eventType === Location.GeofencingEventType.Enter) {
-      if (triggered.includes(entry.taskId)) return;
+      if (triggered.includes(entry.id)) return;
 
-      // Group tasks at the same approximate location into one notification.
-      const sameSpot = registry.filter(
-        (e) =>
-          !triggered.includes(e.taskId) &&
-          Math.abs(e.latitude - entry.latitude) < 0.0002 &&
-          Math.abs(e.longitude - entry.longitude) < 0.0002,
-      );
+      let title: string;
+      let body: string;
 
-      const title =
-        sameSpot.length > 1
-          ? `📍 ${sameSpot.length} görev bu konumda`
-          : `📍 ${entry.categoryName}`;
+      if (entry.kind === 'category') {
+        // For category entries, show all tasks in that category
+        const storageRaw = await AsyncStorage.getItem('akilli-hatirlatici-v1');
+        const storage = storageRaw ? JSON.parse(storageRaw) : null;
+        const tasks: Task[] = storage?.tasks ?? [];
+        const pending = tasks.filter(
+          (t) => !t.completed && t.categoryId === entry.categoryId,
+        );
+        title = `📍 ${entry.categoryName}`;
+        body =
+          pending.length > 0
+            ? `${pending.length} bekleyen görev:\n${pending
+                .slice(0, 3)
+                .map((t) => `• ${t.title}`)
+                .join('\n')}${pending.length > 3 ? `\n+ ${pending.length - 3} tane daha` : ''}`
+            : `${entry.categoryName} konumundasın.`;
+      } else {
+        // Task-based geofence — group nearby task entries
+        const sameSpot = registry.filter(
+          (e) =>
+            e.kind === 'task' &&
+            !triggered.includes(e.id) &&
+            Math.abs(e.latitude - entry.latitude) < 0.0002 &&
+            Math.abs(e.longitude - entry.longitude) < 0.0002,
+        );
+        title =
+          sameSpot.length > 1
+            ? `📍 ${sameSpot.length} görev bu konumda`
+            : `📍 ${entry.categoryName}`;
+        body =
+          sameSpot.length > 1
+            ? sameSpot.map((e) => `• ${e.title}`).join('\n')
+            : `${entry.title} — Bu konumda yapman gereken görev var.`;
 
-      const body =
-        sameSpot.length > 1
-          ? sameSpot.map((e) => `• ${e.title}`).join('\n')
-          : `${entry.title} — Bu konumda yapman gereken görevler var.`;
+        const newTriggered = [...triggered, ...sameSpot.map((e) => e.id)];
+        await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify(newTriggered));
+      }
 
       await Notifications.scheduleNotificationAsync({
-        content: {
-          title,
-          body,
-          data: { taskId: entry.taskId, geofence: true },
-        },
+        content: { title, body, data: { id: entry.id, kind: entry.kind, geofence: true } },
         trigger: null,
       });
 
-      const newTriggered = [...triggered, ...sameSpot.map((e) => e.taskId)];
-      await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify(newTriggered));
+      if (entry.kind === 'category') {
+        await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify([...triggered, entry.id]));
+      }
     } else if (eventType === Location.GeofencingEventType.Exit) {
       // Reset triggered flag so the notification fires again on next entry.
       const sameSpot = registry.filter(
@@ -89,7 +112,7 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }: TaskManager.TaskManage
           Math.abs(e.latitude - entry.latitude) < 0.0002 &&
           Math.abs(e.longitude - entry.longitude) < 0.0002,
       );
-      const resetIds = sameSpot.map((e) => e.taskId);
+      const resetIds = sameSpot.map((e) => e.id);
       const newTriggered = triggered.filter((id) => !resetIds.includes(id));
       await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify(newTriggered));
     }
@@ -105,34 +128,57 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }: TaskManager.TaskManage
 export async function syncGeofencing(
   tasks: Task[],
   settings: AppSettings,
-  categories: { id: string; name: string }[],
+  categories: Category[],
 ): Promise<void> {
   try {
-    const isRegistered = await TaskManager.isTaskRegisteredAsync(TASK_NAME);
-    if (!settings.locationReminders) {
-      if (isRegistered) await Location.stopGeofencingAsync(TASK_NAME);
-      return;
-    }
+    // When disabled, do NOT call any location APIs — calling them without the
+    // proper Info.plist keys (e.g. in Expo Go) throws an NSLocation error.
+    // AppContext already guards this call behind `locationReminders === true`,
+    // so this branch is a safety net only.
+    if (!settings.locationReminders) return;
 
-    // Collect active tasks that have a location reminder (iOS limit: 20).
-    const eligible = tasks
+    // Guard: require at least foreground permission before any location API.
+    const { status: fgStatus } = await Location.getForegroundPermissionsAsync();
+    if (fgStatus !== 'granted') return;
+
+    // ── Build registry ──────────────────────────────────────────────────────
+
+    // Task-based entries (iOS limit shared with category entries = 20 total)
+    const eligibleTasks = tasks
       .filter((t) => !t.completed && t.locationReminder)
-      .slice(0, 20);
+      .slice(0, 10);
 
-    // Always update the registry so the background task has fresh data.
-    const registry: GeofenceEntry[] = eligible.map((t) => ({
-      taskId: t.id,
+    const taskEntries: GeofenceEntry[] = eligibleTasks.map((t) => ({
+      id: t.id,
+      kind: 'task',
       title: t.title,
-      categoryName:
-        categories.find((c) => c.id === t.categoryId)?.name ?? 'Hatırlatma',
+      categoryId: t.categoryId,
+      categoryName: categories.find((c) => c.id === t.categoryId)?.name ?? 'Hatırlatma',
       latitude: t.locationReminder!.latitude,
       longitude: t.locationReminder!.longitude,
       radius: t.locationReminder!.radius,
     }));
+
+    // Category-based entries (one per category, max 10)
+    const categoryEntries: GeofenceEntry[] = categories
+      .filter((c) => c.locationReminder)
+      .slice(0, 10)
+      .map((c) => ({
+        id: `cat_${c.id}`,
+        kind: 'category',
+        title: c.name,
+        categoryId: c.id,
+        categoryName: c.name,
+        latitude: c.locationReminder!.latitude,
+        longitude: c.locationReminder!.longitude,
+        radius: c.locationReminder!.radius,
+      }));
+
+    const registry: GeofenceEntry[] = [...taskEntries, ...categoryEntries];
     await AsyncStorage.setItem(REGISTRY_KEY, JSON.stringify(registry));
 
-    // Clean up triggered state for tasks no longer in the registry.
-    const registryIds = registry.map((e) => e.taskId);
+    // Clean up triggered state for entries no longer in the registry.
+    const registryIds = registry.map((e) => e.id);
     const triggeredRaw = await AsyncStorage.getItem(TRIGGERED_KEY);
     if (triggeredRaw) {
       const triggered: string[] = JSON.parse(triggeredRaw);
@@ -140,20 +186,21 @@ export async function syncGeofencing(
       await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify(cleaned));
     }
 
-    if (eligible.length === 0) {
+    if (registry.length === 0) {
+      const isRegistered = await TaskManager.isTaskRegisteredAsync(TASK_NAME);
       if (isRegistered) await Location.stopGeofencingAsync(TASK_NAME);
       return;
     }
 
-    // Verify we have background location permission.
-    const { status } = await Location.getBackgroundPermissionsAsync();
-    if (status !== 'granted') return;
+    // Verify background permission for actual geofencing.
+    const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
+    if (bgStatus !== 'granted') return;
 
-    const regions: Location.LocationRegion[] = eligible.map((t) => ({
-      identifier: t.id,
-      latitude: t.locationReminder!.latitude,
-      longitude: t.locationReminder!.longitude,
-      radius: t.locationReminder!.radius,
+    const regions: Location.LocationRegion[] = registry.map((e) => ({
+      identifier: e.id,
+      latitude: e.latitude,
+      longitude: e.longitude,
+      radius: e.radius,
       notifyOnEnter: true,
       notifyOnExit: true,
     }));

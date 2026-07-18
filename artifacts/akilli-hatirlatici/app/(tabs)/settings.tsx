@@ -3,6 +3,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { Card, PageHeader, Pill } from '@/components/ui';
@@ -218,6 +219,16 @@ export default function SettingsScreen() {
                   />
                 ))}
               </View>
+
+              <Pressable
+                onPress={() => router.push('/category-location' as any)}
+                style={styles.linkBtn}
+              >
+                <Ionicons name="location-outline" size={15} color={colors.primary} />
+                <Text style={[styles.link, { color: colors.primary }]}>
+                  Kategori konumlarını ayarla
+                </Text>
+              </Pressable>
 
               <Pressable onPress={checkLocationPermission} style={styles.linkBtn}>
                 <Ionicons name="shield-checkmark-outline" size={15} color={colors.primary} />
