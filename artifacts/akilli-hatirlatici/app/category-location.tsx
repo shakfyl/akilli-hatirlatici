@@ -25,7 +25,7 @@ import { Card, PageHeader, Pill } from '@/components/ui';
 const RADIUS_OPTIONS = [5, 10, 25, 50, 100, 200, 500, 1000] as const;
 
 export default function CategoryLocationScreen() {
-  const { data, updateCategory } = useApp();
+  const { data, updateCategory, updateSettings } = useApp();
   const colors = useColors();
   const insets = useSafeAreaInsets();
 
@@ -34,7 +34,7 @@ export default function CategoryLocationScreen() {
   const [searchText, setSearchText] = useState('');
   const [searching, setSearching] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [selectedRadius, setSelectedRadius] = useState<number>(200);
+  const [selectedRadius, setSelectedRadius] = useState<number>(data.settings.defaultRadius);
 
   /** Pending location before the user hits "Kaydet" */
   const [pending, setPending] = useState<{
@@ -184,7 +184,7 @@ export default function CategoryLocationScreen() {
                 key={r}
                 label={r >= 1000 ? '1 km' : `${r} m`}
                 active={selectedRadius === r}
-                onPress={() => setSelectedRadius(r)}
+                onPress={() => { setSelectedRadius(r); updateSettings({ defaultRadius: r }); }}
               />
             ))}
           </View>
