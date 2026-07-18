@@ -50,6 +50,7 @@ export interface Task {
   createdAt: string;
   kind: TaskKind;
   lessonFee?: number;
+  lessonDurationMinutes?: number;
   teacherName?: string;
   locationReminder?: LocationReminder;
 }

@@ -41,10 +41,6 @@ function NativeTabLayout() {
           <Icon sf={{ default: 'calendar', selected: 'calendar' }} />
           <Label>Takvim</Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="lists">
-          <Icon sf={{ default: 'cart', selected: 'cart.fill' }} />
-          <Label>Listeler</Label>
-        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="payments">
           <Icon sf={{ default: 'creditcard', selected: 'creditcard.fill' }} />
           <Label>Ödemeler</Label>
@@ -116,10 +112,7 @@ function ClassicTabLayout() {
         />
         <Tabs.Screen
           name="lists"
-          options={{
-            title: 'Listeler',
-            tabBarIcon: ({ color, size }) => <Feather name="shopping-bag" size={size} color={color} />,
-          }}
+          options={{ href: null }}
         />
         <Tabs.Screen
           name="payments"

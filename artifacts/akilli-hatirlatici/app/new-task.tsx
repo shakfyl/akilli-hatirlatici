@@ -41,6 +41,7 @@ export default function NewTaskScreen() {
   const [time, setTime] = useState('09:00');
   const [fee, setFee] = useState('');
   const [teacherName, setTeacherName] = useState('');
+  const [lessonDuration, setLessonDuration] = useState('');
   const [categoryId, setCategoryId] = useState(data.categories[0]?.id || 'diger');
   const [priority, setPriority] = useState<'dusuk' | 'normal' | 'yuksek'>('normal');
   const [repeat, setRepeat] = useState<RepeatType>('tek');
@@ -89,6 +90,10 @@ export default function NewTaskScreen() {
       icon: 'checkmark',
       kind,
       lessonFee: kind === 'private_lesson' ? Number(fee) || 0 : undefined,
+      lessonDurationMinutes:
+        kind === 'private_lesson' && lessonDuration.trim()
+          ? Math.max(1, Number(lessonDuration) || 0) || undefined
+          : undefined,
       teacherName:
         kind === 'private_lesson' && teacherName.trim() ? teacherName.trim() : undefined,
       locationReminder: hasLocation ? locationReminder : undefined,
@@ -160,14 +165,24 @@ export default function NewTaskScreen() {
               placeholderTextColor={colors.mutedForeground}
               style={[inputStyle, { marginTop: 12 }]}
             />
-            <TextInput
-              value={fee}
-              onChangeText={setFee}
-              placeholder="Ders ücreti (₺)"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType="numeric"
-              style={[inputStyle, { marginTop: 12 }]}
-            />
+            <View style={styles.row2}>
+              <TextInput
+                value={fee}
+                onChangeText={setFee}
+                placeholder="Ücret (₺)"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="numeric"
+                style={[inputStyle, { flex: 1, marginRight: 8, marginTop: 0 }]}
+              />
+              <TextInput
+                value={lessonDuration}
+                onChangeText={setLessonDuration}
+                placeholder="Süre (dk)"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="numeric"
+                style={[inputStyle, { flex: 1, marginTop: 0 }]}
+              />
+            </View>
           </>
         ) : (
           <>
