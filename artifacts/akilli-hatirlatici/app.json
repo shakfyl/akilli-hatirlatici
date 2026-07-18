@@ -15,24 +15,31 @@
     },
     "ios": {
       "supportsTablet": false,
+      "bundleIdentifier": "com.akillihatirlatici.app",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Konum tabanlı hatırlatmalar için konum erişimi gereklidir.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Arka planda çalışan konum hatırlatmaları için her zaman konum erişimi gereklidir.",
         "NSLocationAlwaysUsageDescription": "Arka planda çalışan konum hatırlatmaları için her zaman konum erişimi gereklidir.",
-        "UIBackgroundModes": ["location", "fetch"]
+        "UIBackgroundModes": ["location", "fetch", "remote-notification"]
       }
     },
     "android": {
+      "package": "com.akillihatirlatici.app",
+      "versionCode": 1,
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION"
+        "ACCESS_BACKGROUND_LOCATION",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
       ]
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "expo-dev-client",
       [
         "expo-router",
         {
@@ -54,7 +61,8 @@
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#6366F1"
+          "color": "#6366F1",
+          "enableBackgroundRemoteNotifications": false
         }
       ]
     ],
