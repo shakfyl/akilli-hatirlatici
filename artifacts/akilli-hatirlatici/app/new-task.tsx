@@ -112,7 +112,7 @@ export default function NewTaskScreen() {
           <Ionicons name="close" size={26} color={colors.foreground} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} automaticallyAdjustKeyboardInsets>
         <View style={styles.pills}>
           <Pill
             label="Standart görev"
