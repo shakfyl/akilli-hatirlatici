@@ -40,6 +40,8 @@ export interface Task {
   categoryId: string;
   priority: Priority;
   notification: boolean;
+  /** 'saat' = time-based push, 'konum' = geofence-only (no scheduled push) */
+  reminderMode?: 'saat' | 'konum';
   repeat: RepeatRule;
   subtasks: Subtask[];
   note: string;

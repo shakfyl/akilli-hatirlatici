@@ -182,7 +182,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           completed: false,
         };
         setData((d) => ({ ...d, tasks: [task, ...d.tasks] }));
-        if (Platform.OS !== 'web') scheduleTaskNotification(task);
+        if (Platform.OS !== 'web' && task.reminderMode !== 'konum')
+          scheduleTaskNotification(task);
       },
 
       toggleTask: (id) =>
@@ -210,7 +211,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 completedAt: undefined,
               };
               tasks = [clone, ...tasks];
-              if (Platform.OS !== 'web') scheduleTaskNotification(clone);
+              if (Platform.OS !== 'web' && clone.reminderMode !== 'konum')
+                scheduleTaskNotification(clone);
             }
           }
           return { ...d, tasks };

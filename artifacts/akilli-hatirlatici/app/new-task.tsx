@@ -47,6 +47,7 @@ export default function NewTaskScreen() {
   const [repeat, setRepeat] = useState<RepeatType>('tek');
   const [interval, setInterval] = useState('3');
   const [notification, setNotification] = useState(true);
+  const [reminderMode, setReminderMode] = useState<'saat' | 'konum'>('saat');
   const [locationReminder, setLocationReminder] = useState<LocationReminder | null>(null);
 
   const inputStyle = [
@@ -69,6 +70,7 @@ export default function NewTaskScreen() {
     }
 
     const hasLocation =
+      reminderMode === 'konum' &&
       locationReminder !== null &&
       (locationReminder.latitude !== 0 || locationReminder.longitude !== 0);
 
@@ -80,6 +82,7 @@ export default function NewTaskScreen() {
       categoryId,
       priority,
       notification,
+      reminderMode: notification ? reminderMode : 'saat',
       repeat: {
         type: repeat,
         interval: repeat === 'aralik' ? Math.max(1, Number(interval) || 1) : undefined,
@@ -230,22 +233,47 @@ export default function NewTaskScreen() {
         )}
 
         <View style={[styles.notifyRow, { marginTop: 18 }]}>
-          <Text style={{ color: colors.foreground, fontSize: 15 }}>Bildirim gönder</Text>
+          <Text style={{ color: colors.foreground, fontSize: 15 }}>Bildirim</Text>
           <Switch
             value={notification}
-            onValueChange={setNotification}
+            onValueChange={(v) => {
+              setNotification(v);
+              if (!v) setReminderMode('saat');
+            }}
             trackColor={{ true: colors.primary, false: colors.border }}
           />
         </View>
 
-        {(Platform.OS !== 'web' || data.settings.locationReminders) && (
+        {notification && (
           <>
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-            <LocationPicker
-              value={locationReminder}
-              onChange={setLocationReminder}
-              defaultRadius={data.settings.defaultRadius}
-            />
+            <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 14 }]}>
+              Bildirim türü
+            </Text>
+            <View style={styles.pills}>
+              <Pill
+                label="Saate göre"
+                active={reminderMode === 'saat'}
+                onPress={() => setReminderMode('saat')}
+              />
+              {Platform.OS !== 'web' && data.settings.locationReminders && (
+                <Pill
+                  label="Konuma göre"
+                  active={reminderMode === 'konum'}
+                  onPress={() => setReminderMode('konum')}
+                />
+              )}
+            </View>
+
+            {reminderMode === 'konum' && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <LocationPicker
+                  value={locationReminder}
+                  onChange={setLocationReminder}
+                  defaultRadius={data.settings.defaultRadius}
+                />
+              </>
+            )}
           </>
         )}
 

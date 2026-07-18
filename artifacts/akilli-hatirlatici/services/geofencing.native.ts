@@ -57,24 +57,21 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }: TaskManager.TaskManage
       if (triggered.includes(entry.id)) return;
 
       let title: string;
-      let body: string;
+      let body: string | undefined;
 
       if (entry.kind === 'category') {
         // For category entries, show all tasks in that category
         const storageRaw = await AsyncStorage.getItem('akilli-hatirlatici-v1');
         const storage = storageRaw ? JSON.parse(storageRaw) : null;
         const tasks: Task[] = storage?.tasks ?? [];
-        const pending = tasks.filter(
-          (t) => !t.completed && t.categoryId === entry.categoryId,
-        );
-        title = `📍 ${entry.categoryName}`;
+        const pending = tasks
+          .filter((t) => !t.completed && t.categoryId === entry.categoryId)
+          .slice(0, 4);
+        title = entry.categoryName;
         body =
           pending.length > 0
-            ? `${pending.length} bekleyen görev:\n${pending
-                .slice(0, 3)
-                .map((t) => `• ${t.title}`)
-                .join('\n')}${pending.length > 3 ? `\n+ ${pending.length - 3} tane daha` : ''}`
-            : `${entry.categoryName} konumundasın.`;
+            ? pending.map((t) => t.title).join('\n')
+            : undefined;
       } else {
         // Task-based geofence — group nearby task entries
         const sameSpot = registry.filter(
@@ -86,12 +83,9 @@ TaskManager.defineTask(TASK_NAME, async ({ data, error }: TaskManager.TaskManage
         );
         title =
           sameSpot.length > 1
-            ? `📍 ${sameSpot.length} görev bu konumda`
-            : `📍 ${entry.categoryName}`;
-        body =
-          sameSpot.length > 1
-            ? sameSpot.map((e) => `• ${e.title}`).join('\n')
-            : `${entry.title} — Bu konumda yapman gereken görev var.`;
+            ? sameSpot.map((e) => e.title).join('\n')
+            : entry.title;
+        body = undefined;
 
         const newTriggered = [...triggered, ...sameSpot.map((e) => e.id)];
         await AsyncStorage.setItem(TRIGGERED_KEY, JSON.stringify(newTriggered));

@@ -54,7 +54,7 @@ export async function scheduleTaskNotification(task: Task) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: task.title,
-        body: `${task.time} • Hatırlatma zamanı`,
+        body: task.description.trim() || undefined,
         data: { taskId: task.id },
       },
       trigger: {
@@ -83,8 +83,8 @@ export async function schedulePaymentNotification(payment: Payment) {
     }).format(payment.amount);
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `💳 ${payment.title}`,
-        body: `${money} ödeme bugün son gün`,
+        title: payment.title,
+        body: money,
         data: { paymentId: payment.id },
       },
       trigger: {
