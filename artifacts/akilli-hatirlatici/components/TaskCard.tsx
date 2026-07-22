@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  Image,
   LayoutChangeEvent,
   PanResponder,
   Pressable,
@@ -28,37 +29,108 @@ const priorityLabel: Record<Task['priority'], string> = {
   yuksek: 'YÜKSEK',
 };
 
-// Kategori id → [emoji1, emoji2?]
-// okul ve özel_ders aynı; kisisel ve diger aynı
-const CATEGORY_EMOJI: Record<string, string> = {
-  gunluk:    '☀️✨',
-  okul:      '📚📖',
-  ozel_ders: '📚📖',
-  saglik:    '💊❤️',
-  alisveris: '🛍️🛒',
-  ev:        '🛋️🧹',
-  bitkiler:  '🪴🌿',
-  hayvan:    '🐾🐱',
-  odemeler:  '💳💰',
-  kisisel:   '⚙️🔧',
-  diger:     '⚙️🔧',
+// ─── Resim kaynakları ─────────────────────────────────────────────────────────
+const IMG_BITKILER  = require('../assets/images/card-bitkiler.png');
+const IMG_SAGLIK    = require('../assets/images/card-saglik.png');
+const IMG_COMPOSITE = require('../assets/images/card-composite.png');
+
+// Composite image: 1536 × 1024 px, 7 kart
+// Her satır kaynak y-koordinatı (source pixels)
+const COMPOSITE_W       = 1536;
+const COMPOSITE_H       = 1024;
+const COMPOSITE_ROWS    = 7;
+const COMPOSITE_GAP     = 8;
+const COMPOSITE_ROW_H   = (COMPOSITE_H - COMPOSITE_GAP * (COMPOSITE_ROWS + 1)) / COMPOSITE_ROWS; // ≈137
+
+const COMPOSITE_ROW_Y: Record<string, number> = {
+  hayvan:    COMPOSITE_GAP + 0 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 1
+  okul:      COMPOSITE_GAP + 1 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 2
+  ozel_ders: COMPOSITE_GAP + 1 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 2 (okul ile aynı)
+  alisveris: COMPOSITE_GAP + 2 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 3
+  // satır 4 = sağlık → dedicated image
+  odemeler:  COMPOSITE_GAP + 4 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 5
+  ev:        COMPOSITE_GAP + 5 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 6
+  diger:     COMPOSITE_GAP + 6 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 7
+  kisisel:   COMPOSITE_GAP + 6 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 7 (diğer ile aynı)
+  gunluk:    COMPOSITE_GAP + 6 * (COMPOSITE_ROW_H + COMPOSITE_GAP), // satır 7 fallback
 };
 
+// Dedicated tek-kart görseller: 1774 × 887 (oran 2:1)
+const DEDICATED_IMG: Record<string, ReturnType<typeof require>> = {
+  bitkiler: IMG_BITKILER,
+  saglik:   IMG_SAGLIK,
+};
+
+// ─── Kart arka planı bileşeni ─────────────────────────────────────────────────
+function CardArtwork({ categoryId, kindIsLesson, cardHeight }: {
+  categoryId: string | undefined;
+  kindIsLesson: boolean;
+  cardHeight: number;
+}) {
+  const key = kindIsLesson ? 'ozel_ders' : (categoryId ?? '');
+
+  if (cardHeight < 4) return null;
+
+  // Dedicated tek-kart görsel (bitkiler, sağlık)
+  const dedicated = DEDICATED_IMG[key];
+  if (dedicated) {
+    // 1774×887 görsel → yüksekliği kart yüksekliğine sığdır, sağa yasla
+    // Çizim sağ yarısında, bu yüzden genişliği 2× yaparak taşır ve sağ kısım görünür
+    const imgW = cardHeight * 2.5; // biraz fazla geniş → sağ bölüm kırpılır
+    const imgH = cardHeight;
+    return (
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
+        <Image
+          source={dedicated}
+          style={{ position: 'absolute', right: 0, bottom: 0, width: imgW, height: imgH * 2, top: -imgH * 0.5 }}
+          resizeMode="cover"
+        />
+      </View>
+    );
+  }
+
+  // Composite'ten doğru satırı kes
+  const rowY = COMPOSITE_ROW_Y[key];
+  if (rowY === undefined) return null;
+
+  // Composite'i kart yüksekliğine göre ölçekle:
+  // Bir satır = COMPOSITE_ROW_H px kaynak → cardHeight px uygulama
+  const scale = cardHeight / COMPOSITE_ROW_H;
+  const scaledW = COMPOSITE_W * scale;
+  const scaledH = COMPOSITE_H * scale;
+  const topOffset = -(rowY * scale); // bu satırı üste getir
+
+  return (
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
+      <Image
+        source={IMG_COMPOSITE}
+        style={{
+          position: 'absolute',
+          right: 0,
+          top: topOffset,
+          width: scaledW,
+          height: scaledH,
+        }}
+        resizeMode="stretch"
+      />
+    </View>
+  );
+}
+
+// ─── Ana bileşen ──────────────────────────────────────────────────────────────
 export function TaskCard({ task }: { task: Task }) {
   const colors = useColors();
   const { data, toggleTask, deleteTask } = useApp();
   const { showToast } = useToast();
-
-  // Swipe animasyonu
-  const translateX = useRef(new Animated.Value(0)).current;
-  // Kart yüksekliği animasyonu (silince collapse)
-  const heightAnim = useRef(new Animated.Value(1)).current;
-  const [cardHeight, setCardHeight] = useState(72);
-
   const { lockScroll, unlockScroll } = useScrollLock();
-  const hapticFired = useRef(false);
-  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingDelete = useRef(false);
+
+  const translateX   = useRef(new Animated.Value(0)).current;
+  const heightAnim   = useRef(new Animated.Value(1)).current;
+  const [cardHeight, setCardHeight] = useState(80);
+
+  const hapticFired    = useRef(false);
+  const deleteTimer    = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDelete  = useRef(false);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const h = e.nativeEvent.layout.height;
@@ -67,27 +139,16 @@ export function TaskCard({ task }: { task: Task }) {
 
   const animatedContainerHeight = heightAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, cardHeight + 10], // +10 = marginBottom
+    outputRange: [0, cardHeight + 10],
   });
 
-  // Kartı sola fırlat + collapse
-  const flyOutAndCollapse = (then: () => void) => {
+  const flyOutAndCollapse = () => {
     Animated.parallel([
-      Animated.timing(translateX, {
-        toValue: -SCREEN_W,
-        duration: 240,
-        useNativeDriver: false,
-      }),
-      Animated.timing(heightAnim, {
-        toValue: 0,
-        duration: 300,
-        delay: 100,
-        useNativeDriver: false,
-      }),
-    ]).start(then);
+      Animated.timing(translateX, { toValue: -SCREEN_W, duration: 240, useNativeDriver: false }),
+      Animated.timing(heightAnim, { toValue: 0, duration: 300, delay: 100, useNativeDriver: false }),
+    ]).start();
   };
 
-  // Kartı geri getir
   const flyBack = () => {
     pendingDelete.current = false;
     Animated.parallel([
@@ -99,17 +160,12 @@ export function TaskCard({ task }: { task: Task }) {
   const triggerDelete = () => {
     if (pendingDelete.current) return;
     pendingDelete.current = true;
-
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    flyOutAndCollapse(() => {});
-
-    // Toast göster — kullanıcı "Geri Al"a basarsa iptal et
+    flyOutAndCollapse();
     showToast(`"${task.title}" silindi`, () => {
       if (deleteTimer.current) clearTimeout(deleteTimer.current);
       flyBack();
     });
-
-    // 4 saniye sonra gerçekten sil
     deleteTimer.current = setTimeout(() => {
       if (pendingDelete.current) deleteTask(task.id);
     }, 4000);
@@ -119,16 +175,11 @@ export function TaskCard({ task }: { task: Task }) {
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
-
-      onPanResponderGrant: () => {
-        lockScroll();
-      },
-
+      onPanResponderGrant: () => lockScroll(),
       onPanResponderMove: (_, g) => {
         if (pendingDelete.current) return;
         const val = Math.min(0, g.dx);
         translateX.setValue(val);
-
         if (val <= -DIST_THRESHOLD && !hapticFired.current) {
           hapticFired.current = true;
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -136,23 +187,19 @@ export function TaskCard({ task }: { task: Task }) {
           hapticFired.current = false;
         }
       },
-
       onPanResponderRelease: (_, g) => {
         unlockScroll();
         if (pendingDelete.current) return;
-        const shouldDelete = g.dx < -DIST_THRESHOLD || g.vx < -VEL_THRESHOLD;
-        if (shouldDelete) {
+        if (g.dx < -DIST_THRESHOLD || g.vx < -VEL_THRESHOLD) {
           triggerDelete();
         } else {
           Animated.spring(translateX, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
         }
       },
-
       onPanResponderTerminate: () => {
         unlockScroll();
-        if (!pendingDelete.current) {
+        if (!pendingDelete.current)
           Animated.spring(translateX, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
-        }
       },
     }),
   ).current;
@@ -163,45 +210,33 @@ export function TaskCard({ task }: { task: Task }) {
     toggleTask(task.id);
   };
 
-  const category = data.categories.find((c) => c.id === task.categoryId);
-  const isHigh = task.priority === 'yuksek';
+  const category      = data.categories.find((c) => c.id === task.categoryId);
+  const isHigh        = task.priority === 'yuksek';
+  const kindIsLesson  = task.kind === 'private_lesson';
 
-  // özel ders kind'ı için okul emojisi, yoksa category id'ye bak
-  const emojiKey = task.kind === 'private_lesson' ? 'ozel_ders' : (task.categoryId ?? '');
-  const decorEmoji = CATEGORY_EMOJI[emojiKey] ?? '';
-
-  // Kırmızı arka plan genişliği
+  // Swipe delete arka planı
   const deleteWidth = translateX.interpolate({
-    inputRange: [-SCREEN_W, 0],
-    outputRange: [SCREEN_W, 0],
-    extrapolate: 'clamp',
+    inputRange: [-SCREEN_W, 0], outputRange: [SCREEN_W, 0], extrapolate: 'clamp',
   });
   const iconScale = translateX.interpolate({
     inputRange: [-SCREEN_W, -DIST_THRESHOLD, -DIST_THRESHOLD + 10, 0],
-    outputRange: [1.35, 1.35, 1, 1],
-    extrapolate: 'clamp',
+    outputRange: [1.35, 1.35, 1, 1], extrapolate: 'clamp',
   });
 
   return (
     <Animated.View style={{ height: animatedContainerHeight, overflow: 'hidden' }}>
       <View style={[styles.wrap, { borderRadius: colors.radius }]}>
-        {/* Kırmızı arka plan */}
-        <Animated.View
-          style={[styles.deleteBackground, { backgroundColor: colors.destructive, width: deleteWidth }]}
-        >
+
+        {/* Kırmızı silme arka planı */}
+        <Animated.View style={[styles.deleteBackground, { backgroundColor: colors.destructive, width: deleteWidth }]}>
           <Animated.View style={{ transform: [{ scale: iconScale }] }}>
             <Ionicons name="trash-outline" size={22} color={colors.destructiveForeground} />
           </Animated.View>
         </Animated.View>
 
         {/* Kart */}
-        <Animated.View
-          {...pan.panHandlers}
-          onLayout={onLayout}
-          style={{ transform: [{ translateX }] }}
-        >
-          <Pressable
-            onPress={toggle}
+        <Animated.View {...pan.panHandlers} onLayout={onLayout} style={{ transform: [{ translateX }] }}>
+          <View
             style={[
               styles.card,
               {
@@ -213,67 +248,71 @@ export function TaskCard({ task }: { task: Task }) {
               },
             ]}
           >
-            {/* Kategori emoji dekorasyonu — sağ arka planda */}
-            {decorEmoji ? (
-              <View style={styles.emojiWrap} pointerEvents="none">
-                <Text style={styles.emojiText}>{decorEmoji}</Text>
-              </View>
-            ) : null}
+            {/* Kategori görsel arka planı */}
+            <CardArtwork
+              categoryId={task.categoryId}
+              kindIsLesson={kindIsLesson}
+              cardHeight={cardHeight}
+            />
 
+            {/* Sol tarafta kategori renginden hafif bir gradient perdesi — görselin üstüne yazılar okunabilsin */}
             <View
+              pointerEvents="none"
               style={[
-                styles.check,
+                StyleSheet.absoluteFill,
                 {
-                  borderColor: task.completed ? colors.primary : colors.border,
-                  backgroundColor: task.completed ? colors.primary : 'transparent',
+                  backgroundColor: category?.color
+                    ? category.color + '99'   // ~60% opak renk perdesi
+                    : colors.card + 'CC',
                 },
               ]}
-            >
-              {task.completed && (
-                <Ionicons name="checkmark" color={colors.primaryForeground} size={14} />
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
+            />
+
+            {/* İçerik — perde üzerinde */}
+            <View style={styles.content}>
+              <Pressable
+                onPress={toggle}
                 style={[
-                  styles.name,
-                  { color: colors.foreground },
-                  task.completed && { textDecorationLine: 'line-through', opacity: 0.45 },
+                  styles.check,
+                  {
+                    borderColor: task.completed ? '#fff' : 'rgba(255,255,255,0.6)',
+                    backgroundColor: task.completed ? 'rgba(255,255,255,0.9)' : 'transparent',
+                  },
                 ]}
-                numberOfLines={1}
               >
-                {task.title}
-              </Text>
-              <View style={styles.meta}>
-                <Text style={[styles.small, { color: colors.mutedForeground }]}>{task.time}</Text>
-                <View style={[styles.dot, { backgroundColor: category?.color || '#999' }]} />
-                <Text style={[styles.small, { color: colors.mutedForeground }]} numberOfLines={1}>
-                  {task.kind === 'private_lesson' ? 'Özel ders' : category?.name}
-                  {' • '}
-                  {repeatLabel(task.repeat)}
-                  {task.kind === 'private_lesson'
-                    ? ` • ₺${(task.lessonFee || 0).toLocaleString('tr-TR')}`
-                    : ''}
+                {task.completed && <Ionicons name="checkmark" color={category?.color ?? colors.primary} size={14} />}
+              </Pressable>
+
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.name,
+                    { color: '#fff' },
+                    task.completed && { textDecorationLine: 'line-through', opacity: 0.55 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {task.title}
+                </Text>
+                <View style={styles.meta}>
+                  <Text style={[styles.small, { color: 'rgba(255,255,255,0.75)' }]}>{task.time}</Text>
+                  <View style={[styles.dot, { backgroundColor: 'rgba(255,255,255,0.7)' }]} />
+                  <Text style={[styles.small, { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>
+                    {kindIsLesson ? 'Özel ders' : category?.name}
+                    {' • '}
+                    {repeatLabel(task.repeat)}
+                    {kindIsLesson ? ` • ₺${(task.lessonFee || 0).toLocaleString('tr-TR')}` : ''}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={[styles.badge, { backgroundColor: 'rgba(0,0,0,0.35)' }]}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#fff' }}>
+                  {priorityLabel[task.priority]}
                 </Text>
               </View>
             </View>
-            <View
-              style={[
-                styles.priority,
-                { backgroundColor: isHigh ? colors.destructive + '22' : colors.secondary },
-              ]}
-            >
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: '700',
-                  color: isHigh ? colors.destructive : colors.accentForeground,
-                }}
-              >
-                {priorityLabel[task.priority]}
-              </Text>
-            </View>
-          </Pressable>
+          </View>
         </Animated.View>
       </View>
     </Animated.View>
@@ -282,36 +321,22 @@ export function TaskCard({ task }: { task: Task }) {
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 20, marginBottom: 10, overflow: 'hidden' },
-  emojiWrap: {
-    position: 'absolute',
-    right: -8,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    opacity: 0.18,
-  },
-  emojiText: { fontSize: 52, letterSpacing: -4 },
   deleteBackground: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingRight: 22,
+    position: 'absolute', right: 0, top: 0, bottom: 0,
+    alignItems: 'center', justifyContent: 'center', paddingRight: 22,
   },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  card: { flexDirection: 'row', alignItems: 'center', minHeight: 74 },
+  content: {
+    flex: 1, flexDirection: 'row', alignItems: 'center',
+    gap: 12, paddingHorizontal: 14, paddingVertical: 14,
+  },
   check: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 26, height: 26, borderRadius: 8, borderWidth: 2,
+    alignItems: 'center', justifyContent: 'center',
   },
   name: { fontSize: 16, fontWeight: '700' },
-  meta: { flexDirection: 'row', alignItems: 'center', marginTop: 5, flexWrap: 'wrap' },
+  meta: { flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' },
   small: { fontSize: 12 },
-  dot: { width: 6, height: 6, borderRadius: 3, marginHorizontal: 6 },
-  priority: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 7 },
+  dot: { width: 5, height: 5, borderRadius: 3, marginHorizontal: 5 },
+  badge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
 });
