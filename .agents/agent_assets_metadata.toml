@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "CQb6rHA-7tSjt-d77Ds4W"
+uri = "file://akilli-hatirlatici-qr.png"
+type = "image"
+title = "Akıllı Hatırlatıcı — Expo Go QR Kodu"
