@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/contexts/AppContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useScrollLock } from '@/contexts/ScrollLockContext';
 import { Task } from '@/types/app';
 import { repeatLabel } from '@/utils/date';
 
@@ -39,6 +40,7 @@ export function TaskCard({ task }: { task: Task }) {
   const heightAnim = useRef(new Animated.Value(1)).current;
   const [cardHeight, setCardHeight] = useState(72);
 
+  const { lockScroll, unlockScroll } = useScrollLock();
   const hapticFired = useRef(false);
   const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDelete = useRef(false);
@@ -103,6 +105,10 @@ export function TaskCard({ task }: { task: Task }) {
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
 
+      onPanResponderGrant: () => {
+        lockScroll();
+      },
+
       onPanResponderMove: (_, g) => {
         if (pendingDelete.current) return;
         const val = Math.min(0, g.dx);
@@ -117,6 +123,7 @@ export function TaskCard({ task }: { task: Task }) {
       },
 
       onPanResponderRelease: (_, g) => {
+        unlockScroll();
         if (pendingDelete.current) return;
         const shouldDelete = g.dx < -DIST_THRESHOLD || g.vx < -VEL_THRESHOLD;
         if (shouldDelete) {
@@ -127,6 +134,7 @@ export function TaskCard({ task }: { task: Task }) {
       },
 
       onPanResponderTerminate: () => {
+        unlockScroll();
         if (!pendingDelete.current) {
           Animated.spring(translateX, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
         }

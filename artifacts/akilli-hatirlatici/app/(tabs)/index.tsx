@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useApp } from '@/contexts/AppContext';
 import { useColors } from '@/hooks/useColors';
+import { ScrollLockProvider, useScrollLock } from '@/contexts/ScrollLockContext';
 import { formatDate, greeting, today } from '@/utils/date';
 import { EmptyState, PageHeader, Pill, SectionTitle } from '@/components/ui';
 import { TaskCard } from '@/components/TaskCard';
@@ -13,9 +14,18 @@ const FILTERS = ['Bugün', 'Yaklaşanlar', 'Tümü'] as const;
 type Filter = (typeof FILTERS)[number];
 
 export default function HomeScreen() {
+  return (
+    <ScrollLockProvider>
+      <HomeScreenInner />
+    </ScrollLockProvider>
+  );
+}
+
+function HomeScreenInner() {
   const { data } = useApp();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { scrollEnabled } = useScrollLock();
   const [filter, setFilter] = useState<Filter>('Bugün');
   const now = today();
 
@@ -39,6 +49,7 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: Platform.OS === 'web' ? 190 : 150, paddingTop: 8 }}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={scrollEnabled}
       >
         <PageHeader
           title={`${greeting()}`}
