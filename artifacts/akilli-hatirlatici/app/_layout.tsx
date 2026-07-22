@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Onboarding } from '@/components/Onboarding';
 import { AppProvider, useApp } from '@/contexts/AppContext';
+import { ToastProvider } from '@/contexts/ToastContext';
 import { useColors } from '@/hooks/useColors';
 import {
   Inter_400Regular,
@@ -72,7 +73,9 @@ export default function RootLayout() {
           <GestureHandlerRootView>
             <KeyboardProvider>
               <AppProvider>
-                <RootLayoutNav />
+                <ToastProvider>
+                  <RootLayoutNav />
+                </ToastProvider>
               </AppProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
