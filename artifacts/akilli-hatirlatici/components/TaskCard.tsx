@@ -19,14 +19,29 @@ import { Task } from '@/types/app';
 import { repeatLabel } from '@/utils/date';
 
 const SCREEN_W = Dimensions.get('window').width;
-// Mesafe veya hız eşiği — ikisi de silmeyi tetikler
 const DIST_THRESHOLD = SCREEN_W * 0.42;
-const VEL_THRESHOLD = 0.6; // px/ms
+const VEL_THRESHOLD = 0.6;
 
 const priorityLabel: Record<Task['priority'], string> = {
   dusuk: 'DÜŞÜK',
   normal: 'NORMAL',
   yuksek: 'YÜKSEK',
+};
+
+// Kategori id → [emoji1, emoji2?]
+// okul ve özel_ders aynı; kisisel ve diger aynı
+const CATEGORY_EMOJI: Record<string, string> = {
+  gunluk:    '☀️✨',
+  okul:      '📚📖',
+  ozel_ders: '📚📖',
+  saglik:    '💊❤️',
+  alisveris: '🛍️🛒',
+  ev:        '🛋️🧹',
+  bitkiler:  '🪴🌿',
+  hayvan:    '🐾🐱',
+  odemeler:  '💳💰',
+  kisisel:   '⚙️🔧',
+  diger:     '⚙️🔧',
 };
 
 export function TaskCard({ task }: { task: Task }) {
@@ -151,6 +166,10 @@ export function TaskCard({ task }: { task: Task }) {
   const category = data.categories.find((c) => c.id === task.categoryId);
   const isHigh = task.priority === 'yuksek';
 
+  // özel ders kind'ı için okul emojisi, yoksa category id'ye bak
+  const emojiKey = task.kind === 'private_lesson' ? 'ozel_ders' : (task.categoryId ?? '');
+  const decorEmoji = CATEGORY_EMOJI[emojiKey] ?? '';
+
   // Kırmızı arka plan genişliği
   const deleteWidth = translateX.interpolate({
     inputRange: [-SCREEN_W, 0],
@@ -190,9 +209,17 @@ export function TaskCard({ task }: { task: Task }) {
                 borderRadius: colors.radius,
                 borderLeftWidth: isHigh ? 3 : 0,
                 borderLeftColor: colors.destructive,
+                overflow: 'hidden',
               },
             ]}
           >
+            {/* Kategori emoji dekorasyonu — sağ arka planda */}
+            {decorEmoji ? (
+              <View style={styles.emojiWrap} pointerEvents="none">
+                <Text style={styles.emojiText}>{decorEmoji}</Text>
+              </View>
+            ) : null}
+
             <View
               style={[
                 styles.check,
@@ -255,6 +282,15 @@ export function TaskCard({ task }: { task: Task }) {
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 20, marginBottom: 10, overflow: 'hidden' },
+  emojiWrap: {
+    position: 'absolute',
+    right: -8,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    opacity: 0.18,
+  },
+  emojiText: { fontSize: 52, letterSpacing: -4 },
   deleteBackground: {
     position: 'absolute',
     right: 0,
