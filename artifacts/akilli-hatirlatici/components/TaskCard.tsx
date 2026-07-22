@@ -1,12 +1,12 @@
 import React, { useRef } from 'react';
 import {
-  Alert,
   Animated,
+  Dimensions,
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -14,6 +14,9 @@ import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/contexts/AppContext';
 import { Task } from '@/types/app';
 import { repeatLabel } from '@/utils/date';
+
+const SCREEN_W = Dimensions.get('window').width;
+const DELETE_THRESHOLD = SCREEN_W * 0.45; // %45 kaydırınca sil
 
 const priorityLabel: Record<Task['priority'], string> = {
   dusuk: 'DÜŞÜK',
@@ -24,27 +27,65 @@ const priorityLabel: Record<Task['priority'], string> = {
 export function TaskCard({ task }: { task: Task }) {
   const colors = useColors();
   const { data, toggleTask, deleteTask } = useApp();
-  const translateX = useRef(new Animated.Value(0)).current;
 
-  const open = (value: number) => {
-    Animated.spring(translateX, { toValue: value, useNativeDriver: true, bounciness: 0 }).start();
-  };
+  const translateX = useRef(new Animated.Value(0)).current;
+  const hapticFired = useRef(false);
+
+  // kırmızı arka planın genişliği kartın kaydığı kadar büyür
+  const deleteWidth = translateX.interpolate({
+    inputRange: [-SCREEN_W, 0],
+    outputRange: [SCREEN_W, 0],
+    extrapolate: 'clamp',
+  });
+
+  // threshold geçilince ikon büyür
+  const iconScale = translateX.interpolate({
+    inputRange: [-SCREEN_W, -DELETE_THRESHOLD, -DELETE_THRESHOLD + 1, 0],
+    outputRange: [1.4, 1.4, 1, 1],
+    extrapolate: 'clamp',
+  });
+
+  const snap = (toValue: number, done?: () => void) =>
+    Animated.spring(translateX, {
+      toValue,
+      useNativeDriver: false,
+      bounciness: 0,
+    }).start(done);
 
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
-      onPanResponderMove: (_, g) => translateX.setValue(Math.max(-88, Math.min(0, g.dx))),
-      onPanResponderRelease: (_, g) => open(g.dx < -44 ? -84 : 0),
-      onPanResponderTerminate: () => open(0),
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderMove: (_, g) => {
+        const val = Math.min(0, g.dx);
+        translateX.setValue(val);
+
+        // threshold geçilince titreşim ver (bir kez)
+        if (val <= -DELETE_THRESHOLD && !hapticFired.current) {
+          hapticFired.current = true;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        } else if (val > -DELETE_THRESHOLD) {
+          hapticFired.current = false;
+        }
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dx < -DELETE_THRESHOLD) {
+          // threshold geçildiyse ekranın dışına fırlat ve sil
+          Animated.timing(translateX, {
+            toValue: -SCREEN_W,
+            duration: 220,
+            useNativeDriver: false,
+          }).start(() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            deleteTask(task.id);
+          });
+        } else {
+          snap(0);
+        }
+      },
+      onPanResponderTerminate: () => snap(0),
     }),
   ).current;
-
-  const remove = () =>
-    Alert.alert('Görev silinsin mi?', `"${task.title}" kalıcı olarak silinecek.`, [
-      { text: 'Vazgeç', style: 'cancel', onPress: () => open(0) },
-      { text: 'Sil', style: 'destructive', onPress: () => deleteTask(task.id) },
-    ]);
 
   const toggle = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -56,17 +97,22 @@ export function TaskCard({ task }: { task: Task }) {
 
   return (
     <View style={styles.wrap}>
-      <Pressable
-        style={[styles.delete, { backgroundColor: colors.destructive, borderRadius: colors.radius }]}
-        onPress={remove}
+      {/* Kırmızı arka plan — kartın arkasında, sağdan sola büyür */}
+      <Animated.View
+        style={[
+          styles.deleteBackground,
+          { backgroundColor: colors.destructive, width: deleteWidth },
+        ]}
       >
-        <Ionicons name="trash-outline" size={20} color={colors.destructiveForeground} />
-        <Text style={{ color: colors.destructiveForeground, fontWeight: '700', fontSize: 11, marginTop: 3 }}>
-          Sil
-        </Text>
-      </Pressable>
+        <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+          <Ionicons name="trash-outline" size={22} color={colors.destructiveForeground} />
+        </Animated.View>
+      </Animated.View>
+
+      {/* Kaydırılabilir kart */}
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX }] }}>
-        <View
+        <Pressable
+          onPress={toggle}
           style={[
             styles.card,
             {
@@ -77,8 +123,7 @@ export function TaskCard({ task }: { task: Task }) {
             },
           ]}
         >
-          <Pressable
-            onPress={toggle}
+          <View
             style={[
               styles.check,
               {
@@ -88,7 +133,7 @@ export function TaskCard({ task }: { task: Task }) {
             ]}
           >
             {task.completed && <Ionicons name="checkmark" color={colors.primaryForeground} size={14} />}
-          </Pressable>
+          </View>
           <View style={{ flex: 1 }}>
             <Text
               style={[
@@ -121,7 +166,7 @@ export function TaskCard({ task }: { task: Task }) {
               {priorityLabel[task.priority]}
             </Text>
           </View>
-        </View>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -129,16 +174,16 @@ export function TaskCard({ task }: { task: Task }) {
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 20, marginBottom: 10, borderRadius: 20, overflow: 'hidden' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  delete: {
+  deleteBackground: {
     position: 'absolute',
     right: 0,
     top: 0,
     bottom: 0,
-    width: 84,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingRight: 20,
   },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   check: {
     width: 24,
     height: 24,
