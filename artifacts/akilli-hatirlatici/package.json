@@ -57,7 +57,5 @@
     "zod": "catalog:",
     "zod-validation-error": "^3.4.0"
   },
-  "dependencies": {
-    "expo-dev-client": "^57.0.7"
-  }
+  "dependencies": {}
 }

@@ -1,0 +1,41 @@
+ANALİZİNDE EKSİK VE YANLIŞ KISIMLAR VAR — ŞİMDİ KALICI YAPIYI KUR
+
+--tunnel kullanıldığında URL’nin değişebilmesi doğru; fakat bunun bütün 404, 502 ve bağlantı hatalarını açıkladığını kabul etmiyorum.
+
+Özellikle şu noktaları düzelt:
+
+Telefonun Expo bundle isteğine Replit HTML sayfası dönmesi normal değildir.
+HTTP 502, Metro/Expo sürecinin veya proxy hedefinin erişilemez olduğunu gösterir; bunu “Preview için beklenen” diyerek geçiştirme.
+expo-dev-client bağlantı sorunlarının ana sebebi değildir. Expo Go ile uyumluluk için kaldırılacaksa bunu kontrollü yap.
+Expo belgelerinde EXPO_TUNNEL_SUBDOMAIN ile tutarlı tunnel alt alanı kullanılabildiği belirtiliyor. Bunun mevcut Replit ortamında uygulanabilirliğini test etmeden “sabit URL imkânsız” deme.
+Sadece Replit içinden yapılan curl testlerini gerçek cihaz doğrulaması olarak kullanma.
+Şimdi uygulanacak plan
+Proje Expo Go ile test edilecekse expo-dev-client dependency ve plugin kullanımının gerçekten gerekli olup olmadığını kontrol et.
+Gereksizse ikisini birlikte ve temiz biçimde kaldır.
+npx expo doctor çalıştır ve çıkan bütün uyumsuzlukları raporla.
+
+Tek bir başlangıç zinciri bırak:
+
+exec npx expo start --go --tunnel --clear --port 8080
+.replit, workflow, package.json, start.sh ve artifact.toml içindeki çakışan komutları kaldır.
+ensurePreviewReachable kontrolünün Expo workflow’unu başarısız saymasına yol açıp açmadığını loglardan kanıtla; gerekiyorsa mobil Expo workflow’undan kaldır.
+Genel pkill komutları kullanma.
+Tunnel başarıyla açıldıktan sonra oluşan yeni QR kodu göster.
+Eski Expo Go kaydını değil, yeni QR kodunu kullanmam gerektiğini açıkça belirt.
+Workflow’u bir kez durdurup yeniden başlat ve tekrar test et.
+Sabit tunnel testi
+
+EXPO_TUNNEL_SUBDOMAIN mevcut ortamda destekleniyorsa güvenli bir environment variable olarak tanımlayıp test et. Desteklenmiyorsa logdaki gerçek hata mesajını göster; yalnızca tahmin yürütme.
+
+Başarı kriteri
+
+“Çözüldü” demen için:
+
+Telefonda uygulama ana ekranı açılmalı.
+404 HTML dönmemeli.
+502 oluşmamalı.
+Metro süreci canlı kalmalı.
+Workflow yeniden başlatıldıktan sonra yeni QR ile tekrar açılmalı.
+Değişiklik yapıldığında diğer proje bozulmamalı.
+
+Bunu sağlayamıyorsan “tamamen çözüldü” deme. Hangi kısmın Replit altyapısında engellendiğini log ve hata çıktısıyla kanıtla.
