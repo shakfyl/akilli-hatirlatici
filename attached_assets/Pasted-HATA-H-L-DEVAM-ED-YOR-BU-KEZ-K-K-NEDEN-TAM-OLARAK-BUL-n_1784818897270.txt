@@ -1,0 +1,103 @@
+HATA HÂLÂ DEVAM EDİYOR — BU KEZ KÖK NEDENİ TAM OLARAK BUL
+
+Önceki sorunun bir kısmı düzelmiş: Telefon artık expo.pike.replit.dev yerine şu tünel adresini kullanıyor:
+
+https://zv4b8hc-anonymous-8080.exp.direct
+
+Yani --tunnel komutu devreye giriyor. Fakat uygulama hâlâ:
+
+Could not connect to development server
+
+hatası veriyor.
+
+Bu nedenle artık eski REPLIT_EXPO_DEV_DOMAIN açıklamasını tekrar etme. Mevcut sorun şudur:
+
+Expo tüneli oluşturuluyor fakat iPhone tünel üzerinden Metro bundle sunucusuna bağlanamıyor veya tünel bağlantıdan önce kapanıyor.
+
+SADECE BU SORUNU ÇÖZ
+
+Yeni özellik ekleme.
+Tasarımı değiştirme.
+Uygulama dosyalarını yeniden yazma.
+Paketleri sebepsiz güncelleme.
+Deneme-yanılma yaparak kredi tüketme.
+
+ZORUNLU TEKNİK İNCELEME
+
+Aşağıdakilerin tamamını kontrol et:
+
+Aynı anda birden fazla Expo, Metro, Node veya ngrok işlemi çalışıyor mu?
+
+Eski çalışan işlemleri tamamen kapat:
+
+pkill -f expo || true
+pkill -f metro || true
+pkill -f ngrok || true
+
+Eski Expo durumunu temizle:
+
+rm -rf .expo
+
+Expo’yu proje kök klasöründe ve foreground process olarak başlat:
+
+npx expo start --tunnel --clear --port 8080
+Expo işlemini arka plana atma, & kullanma ve process’i script bitince öldürecek yapı kullanma.
+
+start.sh komutu Expo’yu başlattıktan sonra sona ermemeli. Script canlı kalmalı ve Expo process’ini exec ile çalıştırmalı:
+
+exec npx expo start --tunnel --clear --port 8080
+curl ile localhost bundle’ı önceden oluşturma işlemini şimdilik kaldır. Bu işlem telefon bağlantısını kanıtlamıyor ve process yaşam döngüsünü bozuyor olabilir.
+Workflow’un gerçekten bu start.sh dosyasını çalıştırdığını doğrula.
+.replit, workflow ve package.json içinde farklı Expo başlatma komutları varsa tek komuta indir.
+Tünel oluşturulduktan sonra terminalde Tunnel ready veya karşılığı başarı mesajını doğrula.
+Oluşan exp.direct adresinin dışarıdan erişilebilir olup olmadığını gerçekten kontrol et.
+QR kodunu tünel tamamen hazır olduktan sonra oluştur.
+Eski QR kodunun ve eski Expo Go proje kaydının kullanılmaması gerektiğini bana açıkça söyle.
+Workflow’u tamamen durdurup yeniden başlat; ikinci başlangıçta da yeni tünelin çalıştığını doğrula.
+start.sh İÇİN BEKLENEN MANTIK
+
+Script mümkün olduğunca basit olmalı:
+
+#!/usr/bin/env bash
+set -e
+
+cd "$(dirname "$0")"
+
+pkill -f expo 2>/dev/null || true
+pkill -f metro 2>/dev/null || true
+pkill -f ngrok 2>/dev/null || true
+
+rm -rf .expo
+
+exec npx expo start --tunnel --clear --port 8080
+
+Bu kodu körü körüne kopyalama. Önce proje klasörünün doğru olduğundan ve workflow’un bu dosyayı çalıştırdığından emin ol.
+
+BAŞARI KRİTERİ
+
+Şunların hepsi olmadan “çözüldü” deme:
+
+Expo process’i kapanmadan çalışıyor.
+Tünel aktif ve erişilebilir.
+Yeni QR kodu oluşturuldu.
+Telefon eski kayıt yerine yeni QR koduyla bağlandı.
+iOS bundle isteği telefondan geldi.
+Uygulama ana ekranı gerçekten açıldı.
+Workflow yeniden başlatıldıktan sonra tekrar açıldı.
+“Could not connect to development server” hatası yok.
+
+Sunucuda bundle oluşturulması tek başına telefonun bağlandığının kanıtı değildir. Benim iPhone’umda uygulamanın açılması tek geçerli doğrulamadır.
+
+SON UYARI
+
+Bu sorun yüzünden defalarca gereksiz kredi harcadım. Aynı teorik açıklamaları tekrarlama. Önce çalışan process’i, portu, tüneli ve workflow yaşam döngüsünü kontrol et.
+
+Bu kez de çalışmadan “çözüldü” dersen projeyi tamamen Replit’ten çıkarıp Codex’e taşıyacağım.
+
+İş bitince yalnızca şunları raporla:
+
+Tünel neden kurulmasına rağmen erişilemiyordu?
+Expo process’i neden kapanıyor veya erişilemez hâle geliyordu?
+Hangi başlangıç komutunu kalıcı olarak kullandın?
+Hangi dosyaları değiştirdin?
+Yeni QR koduyla iPhone’da uygulamanın gerçekten açıldığını nasıl doğruladın?
